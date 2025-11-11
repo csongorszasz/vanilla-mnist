@@ -30,5 +30,9 @@ def inspectrand():
     with Image.open(BytesIO(img_bytes)) as img_pil:
         img_pil.show()
 
+@main.command()
+def train():
+    pass
+
 if __name__ == "__main__":
     main()
