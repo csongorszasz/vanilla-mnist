@@ -32,7 +32,33 @@ def inspectrand():
 
 @main.command()
 def train():
-    pass
+    """
+    for epoch in range(n_epochs):
+        shuffle_train_data()
+        for sample in train_data:
+            # forward pass with sample
+            # calculate loss
+            # backward pass
+            # update weigths
+        # calculate error rates on both train and test set
+    """
+    raise NotImplementedError
+
+def inference(image, label=None):
+    """
+    # forward pass with input image
+    # return output activations
+    """
+    raise NotImplementedError
+
+@main.command()
+def draw():
+    """
+    # GUI canvas for drawing
+    # run inference in a loop as the user is drawing on it
+    # show real-time inference information (e.g.: output layer activations; feature maps)
+    """
+    raise NotImplementedError
 
 if __name__ == "__main__":
     main()
