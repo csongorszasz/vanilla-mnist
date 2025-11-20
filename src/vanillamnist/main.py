@@ -4,6 +4,7 @@ from PIL import Image
 from io import BytesIO
 import click
 import random
+from vanillamnist.nn.lenet1 import LeNet1
 
 DATA_DIR = Path("mnist")
 splits = {
@@ -50,6 +51,10 @@ def inference(image, label=None):
     # return output activations
     """
     raise NotImplementedError
+    
+    net = LeNet1()
+    out = net.forward(image)
+
 
 @main.command()
 def draw():
