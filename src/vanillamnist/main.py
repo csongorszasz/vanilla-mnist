@@ -1,35 +1,65 @@
 import pandas as pd
-from pathlib import Path
+import numpy as np
 from PIL import Image
 from io import BytesIO
 import click
 import random
 from vanillamnist.nn.lenet1 import LeNet1
+from . import dataset
+from .preprocess import preprocess
+from loguru import logger
+import sys
 
-DATA_DIR = Path("mnist")
-splits = {
-    "train": DATA_DIR / "train-00000-of-00001.parquet",
-    "test":  DATA_DIR / "test-00000-of-00001.parquet"
-}
+# Set log level
+logger.remove()
+logger.add(sys.stderr, level="TRACE")
 
 @click.group()
 def main():
     pass
 
-@main.command(help="Inspect a randomly selected datapoint from the dataset.")
-def inspectrand():
-    split = random.choice(list(splits))
-    df = pd.read_parquet(splits[split])
+def _load_random_sample():
+    split = random.choice(list(dataset.splits))
+    df = pd.read_parquet(dataset.splits[split])
     row = df.sample()
     img_bytes = row.iloc[0].image["bytes"]
 
-    label_width = 15
+    label_width = 15 # printed text column width
+    label = row.iloc[0].label # ground truth
     click.echo(f"{'Split:':<{label_width}} {split}")
     click.echo(f"{'Item no:':<{label_width}} {row.index[0]}/{df.shape[0]}")
-    click.echo(f"{'Label:':<{label_width}} {row.iloc[0].label}")
+    click.echo(f"{'Label:':<{label_width}} {label}")
 
-    with Image.open(BytesIO(img_bytes)) as img_pil:
-        img_pil.show()
+    img_pil = Image.open(BytesIO(img_bytes))
+    click.echo("-" * 10)
+    click.echo("Image info:")
+    click.echo(f"  Format: {img_pil.format}")
+    click.echo(f"  Size: {img_pil.size}")
+    mode = img_pil.mode
+    mode_descriptions = {
+        "L": "Grayscale (8-bit)",
+    }
+    mode_desc = mode_descriptions.get(mode, None)
+    if mode_desc:
+        click.echo(f"  Mode: {mode} ({mode_desc})")
+    else:
+        click.echo(f"  Mode: {mode}")
+    click.echo("-" * 10)
+    img_pil.show()
+
+    return img_pil, label
+
+@main.command(help="Inspect a randomly selected datapoint from the dataset.")
+def inspectrand():
+    _load_random_sample()
+
+@main.command(help="Run inference on a random sample from the dataset.")
+def test_inference():
+    img_pil, label = _load_random_sample()
+    img_preprocessed = LeNet1.preprocess(img_pil)
+    img_pil.close()
+    net = LeNet1()
+    out = net.forward(img_preprocessed)
 
 @main.command()
 def train():
@@ -44,17 +74,6 @@ def train():
         # calculate error rates on both train and test set
     """
     raise NotImplementedError
-
-def inference(image, label=None):
-    """
-    # forward pass with input image
-    # return output activations
-    """
-    raise NotImplementedError
-    
-    net = LeNet1()
-    out = net.forward(image)
-
 
 @main.command()
 def draw():

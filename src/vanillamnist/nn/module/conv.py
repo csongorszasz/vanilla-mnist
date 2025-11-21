@@ -15,10 +15,11 @@ class Conv(Module):
 
     def forward(self, x):
         super().forward(x)
+        raise NotImplementedError
 
-        if padding > 0:
+        if self.padding > 0:
             # pad out the input matrices with padding_value
-            raise NotImplementedError
+            ...
 
     def backward(self, gradient):
         super().backward(gradient)

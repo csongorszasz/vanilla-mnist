@@ -3,11 +3,14 @@ from .module.fc import FC
 from .module.conv import Conv
 from .activation import *
 from PIL import Image
+from .module.module import Module
+from loguru import logger
 
-class LeNet1:
+class LeNet1(Module):
     """LeNet-1 convolutional neural network architecture.
 
-    Takes an input image and outputs the recognized digit on that image.
+    Input: 8-bit grayscale image.
+    Output: value of the recognized digit in the image.
 
     Note:
         Activation functions have to be added in the forward step manually.
@@ -38,21 +41,34 @@ class LeNet1:
         self.comp_graph_fwd = None
         self.comp_graph_bwd = None
 
-    def _preprocess(self, image):
-        # - resize to 16x16
-        image_pil = Image.fromarray(image)
-        resized_pil = image_pil.resize((16, 16), Image.Resampling.BILINEAR)
-        resized_np = np.array(resized_pil)
-        # - if image with color, convert to grayscale
-        ...
-        # - standardize
-        resized_np = (resized_np - resized_np.mean()) / resized_np.std()
+    @staticmethod
+    def preprocess(image):
+        """Prepare raw image for being passed through this network.
+
+        Convert to grayscale if needed, resize, standardize.
+
+        Args:
+            image (PIL.Image): Input image.
+
+        Returns:
+            np.ndarray: Preprocessed image.
+        """
+        logger.debug(f"raw image object: {image}")
+        # enforce grayscale
+        grayscale = image.convert('L')
+        # resize to 16x16
+        resized = grayscale.resize((16, 16), Image.Resampling.BILINEAR)
+        logger.debug(f"grayscale, resized image object: {resized}")
+        # standardize
+        resized_np = np.array(resized)
+        mean, std = resized_np.mean(), resized_np.std()
+        logger.debug(f"original pixel value distribution: mean={mean}, std={std}")
+        resized_np = (resized_np - mean) / std
+        logger.debug(f"standardized pixel value distribution: mean={resized_np.mean()}, std={resized_np.std()}")
         return resized_np
 
     def forward(self, x):
-        raise NotImplementedError
-        x_preprocessed = self._preprocess(x)
-        out = self.conv.forward(x_preprocessed)
+        out = self.conv.forward(x)
         out = self.activation1.apply(x)
         out = self.pool.forward(out)
         out = self.activation1.apply(x)
@@ -63,3 +79,6 @@ class LeNet1:
 
         return out
         
+    def backward(self, gradient):
+        super().backward(gradient)
+        pass
