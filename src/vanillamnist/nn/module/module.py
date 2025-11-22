@@ -1,7 +1,6 @@
 from loguru import logger
 from abc import ABC, abstractmethod
 from vanillamnist import NetworkStateManager, State
-from typing import Tuple
 
 class Module(ABC):
     """
@@ -34,15 +33,16 @@ class Module(ABC):
         return action(x)
 
     @abstractmethod
-    def _forward_count(self, x) -> Tuple[Tuple, int]:
+    def _forward_count(self, x):
         """Forward step in COUNT state.
 
         Args:
             x (tuple): Input tensor shape.
 
         Returns:
-            tuple: Output tensor shape.
-            int: Number of free parameters in this module.
+            tuple:
+                - tuple: Output tensor shape.
+                - int: Number of free parameters in this module.
         """
         pass
 
@@ -84,7 +84,6 @@ class Module(ABC):
         """
         pass
 
-    @abstractmethod
     def backward(self, gradient):
         """Backward step.
         
