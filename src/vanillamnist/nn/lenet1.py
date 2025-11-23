@@ -5,6 +5,7 @@ from .activation import *
 from PIL import Image
 from .module.module import Module
 from loguru import logger
+from vanillamnist import NetworkStateManager, State
 
 class LeNet1(Module):
     """LeNet-1 convolutional neural network architecture.
@@ -17,25 +18,28 @@ class LeNet1(Module):
         This allows for greater flexibility when defining a model architecture.
     """
 
-    def __init__(self):
-        # network layers
-        # [
-        #     convolutional (12 feature maps of size 8x8)
-        #     scaled hyperbolic tangent
-        #     pooling/subsampling (12 feature maps of size 4x4, subsampling from 8/12 feature maps of previous layer)
-        #     scaled hyperbolic tangent
-        #     fully connected (30 units)
-        #     scaled hyperbolic tangent
-        #     output (10 units)
-        # ]
-        self.conv = Conv(5, 5, 1, 12, 0, 1)
-        self.pool = ...
+    INPUT_SHAPE = (16, 16)
+
+    def __init__(self, weights_path=None):
+        self.weights_path = weights_path
+
+        # layer 1
+        self.conv1 = Conv(5, 5, 1, 12, 2, -1.0, 2) # feature maps of 8x8
+    
+        # layer2: overlapping block sparse structure
+        self.conv2_1 = Conv(5, 5, 8, 4, 2, -1.0, 2, input_indices=[0,1,2,3,4,5,6,7]) # feature maps of 4x4
+        self.conv2_2 = Conv(5, 5, 8, 4, 2, -1.0, 2, input_indices=[4,5,6,7,8,9,10,11]) # feature maps of 4x4
+        self.conv2_3 = Conv(5, 5, 8, 4, 2, -1.0, 2, input_indices=[0,1,2,3,8,9,10,11]) # feature maps of 4x4
+
+        # layer 3    
         self.fc1 = FC(768, 30)
+
+        # output layer
         self.fc2 = FC(30, 10)
         
         # activation functions
-        self.activation1 = TanH(A=..., S=...)
-        self.activation2 = Sigmoid()
+        self.tanh = TanH(A=..., S=...)
+        self.sigmoid = Sigmoid()
 
         # Computational graph adjacency lists. One for forward pass, and another with reversed edges for backward pass
         self.comp_graph_fwd = None
@@ -67,15 +71,54 @@ class LeNet1(Module):
         logger.debug(f"standardized pixel value distribution: mean={resized_np.mean()}, std={resized_np.std()}")
         return resized_np
 
+    def count_parameters(self):
+        """
+        Traverse the network by a forward pass, and create a report of the number of free parameters at each layer.
+        
+        Returns:
+            dict: Mapping from layer names to number of parameters.
+        """
+        NetworkStateManager.set(State.COUNT)
+        ...
+
+    def init_weights(self):
+        NetworkStateManager.set(State.INIT)
+
+        if self.weights_path:
+            # load weights from file
+            ...
+        else:
+            # initialize weights randomly
+            #   run a dry forward pass
+            #     calculate fan-in for each unit
+            #     set weights
+            #     
+            ...
+
     def forward(self, x):
-        out = self.conv.forward(x)
-        out = self.activation1.apply(x)
-        out = self.pool.forward(out)
-        out = self.activation1.apply(x)
-        out = self.fc1.forward(out)
-        out = self.activation1.apply(x)
-        out = self.fc2.forward(out)
-        # sigmoid ?
+        if x.shape != LeNet1.INPUT_SHAPE:
+            raise ValueError(f"Invalid input shape: expected {LeNet1.INPUT_SHAPE}, got {x.shape}")
+
+        # hidden layer number 1
+        h1 = self.conv1.forward(x)
+        h1 = self.tanh.apply(h1)
+
+        # hidden layer number 2
+        h2_1 = self.conv2_1.forward(h1) # 4x4x4
+        h2_2 = self.conv2_2.forward(h1) # 4x4x4
+        h2_3 = self.conv2_3.forward(h1) # 4x4x4
+        h2 = np.concatenate((h2_1, h2_2, h2_3), axis=2)  # 4x4x12
+        h2 = self.tanh.apply(h2)
+
+        # hidden layer number 3
+        h3 = self.fc1.forward(h2)
+        h3 = self.tanh.apply(h3)
+
+        # output layer
+        out = self.fc2.forward(h3)
+        out = self.tanh.apply(out)
+
+        # ? out = self.sigmoid.apply(out)
 
         return out
         

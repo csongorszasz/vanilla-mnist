@@ -11,18 +11,27 @@ class Conv(Module):
         input_channels (int): Number of input channels (e.g., 1 for grayscale, 3 for RGB).
         output_channels (int): Number of output channels (feature maps).
         padding (int): Number of pixels of padding added on each side around the input.
-        padding_value (int): Value used for padding.
+        padding_value (float): Value used for padding.
         stride (int): Stride size.
+        input_indices (list, optional): Indices of input feature maps to connect to. If None, connect to all input channels.
     """
 
-    def __init__(self, kernel_width, kernel_height, input_channels, output_channels, padding=0, padding_value=0, stride=1):
+    def __init__(self, kernel_width, kernel_height, input_channels, output_channels, padding=0, padding_value=0.0, stride=1, input_indices=None):
         super().__init__()
         self.kernel_width = kernel_width
         self.kernel_height = kernel_height
         self.input_channels = input_channels
         self.output_channels = output_channels
         self.padding = padding
+        self.padding_value = padding_value
         self.stride = stride
+        self.input_indices = input_indices
+
+        if self.input_indices is not None and len(self.input_indices) != self.input_channels:
+            raise ValueError(
+                f"Length of input_indices ({len(self.input_indices)}) must match "
+                f"input_channels ({self.input_channels})"
+            )
 
     def _forward_count(self, x):
         out_shape = (
