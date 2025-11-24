@@ -82,9 +82,11 @@ class LeNet1(Module):
         NetworkStateManager.set(State.COUNT)
         report = dict()
         total_params = 0
-        for layer_idx, (_, num_params) in enumerate(self.forward(self.INPUT_SHAPE)):
-            report[f"Layer{layer_idx+1}"] = num_params
+        prev_out_shape = LeNet1.INPUT_SHAPE
+        for layer_idx, (out_shape, num_params) in enumerate(self.forward(self.INPUT_SHAPE)):
+            report[f"Layer{layer_idx+1}"] = dict(input_shape=prev_out_shape, output_shape=out_shape, num_parameters=num_params)
             total_params += num_params
+            prev_out_shape = out_shape
         report["TotalParameters"] = total_params
         return report
 
@@ -109,15 +111,18 @@ class LeNet1(Module):
         h1 = self.conv1.forward(x)
 
         # hidden layer number 2
-        h2_1 = self.conv2_1.forward(h1[0]) # 4x4x4
-        h2_2 = self.conv2_2.forward(h1[0]) # 4x4x4
-        h2_3 = self.conv2_3.forward(h1[0]) # 4x4x4
+        h2_1 = self.conv2_1.forward(h1[0])
+        h2_2 = self.conv2_2.forward(h1[0])
+        h2_3 = self.conv2_3.forward(h1[0])
         logger.debug(f"h2_1={h2_1}, h2_2={h2_2}, h2_3={h2_3}")
-        h2 = (h2_1[0][0], h2_1[0][1], h2_1[0][2] + h2_2[0][2] + h2_3[0][2])  # 4x4x12 
+        h2 = (
+            (h2_1[0][0], h2_1[0][1], h2_1[0][2] + h2_2[0][2] + h2_3[0][2]), 
+            h2_1[1] + h2_2[1] + h2_3[1]
+        )
 
         # hidden layer number 3
-        h2 = (h2[0] * h2[1] * h2[2], 1) # flatten
-        h3 = self.fc1.forward(h2)
+        h2_flat = (h2[0][0] * h2[0][1] * h2[0][2], 1) # flatten
+        h3 = self.fc1.forward(h2_flat)
 
         # output layer
         out = self.fc2.forward(h3[0])

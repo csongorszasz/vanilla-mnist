@@ -3,6 +3,7 @@ import numpy as np
 from PIL import Image
 from vanillamnist.nn.lenet1 import LeNet1
 from loguru import logger
+import json
 
 class TestLeNet1Preprocess:
     @pytest.fixture(autouse=True)
@@ -47,6 +48,10 @@ class TestLeNet1Forward:
 
     def test_count_parameters(self, new_model):
         report = new_model.count_parameters()
-        logger.debug(report)
+        logger.debug(f"\n{json.dumps(report, indent=2)}")
 
+        assert report["Layer1"]["num_parameters"] == 1068
+        assert report["Layer2"]["num_parameters"] == 2592
+        assert report["Layer3"]["num_parameters"] == 5790
+        assert report["Layer4"]["num_parameters"] == 310
         assert report["TotalParameters"] == 9760

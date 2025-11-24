@@ -42,7 +42,10 @@ class Conv(Module):
             (x[0] - self.kernel_width + 1 + 2*self.padding) / self.stride, 
             self.output_channels
         )
-        num_params = self.kernel_width * self.kernel_height * self.input_channels * self.output_channels + self.output_channels 
+        biases = 1
+        for dim in out_shape:
+            biases *= dim
+        num_params = self.kernel_width * self.kernel_height * self.input_channels * self.output_channels + biases
         return out_shape, num_params
 
     def _forward_init(self, x):
