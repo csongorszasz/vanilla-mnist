@@ -1,9 +1,8 @@
 import numpy as np
 from abc import ABC, abstractmethod
-
+from vanillamnist import NetworkStateManager, State
 
 class Activation:
-    @abstractmethod
     def apply(self, x):
         """Applies the activation function on input x.
         
@@ -13,7 +12,14 @@ class Activation:
         Returns:
             ndarray: Computed activation.
         """
-        pass
+        if NetworkStateManager.get() == State.COUNT or NetworkStateManager.get() == State.INIT:
+            return x
+        return self._apply(x)
+
+    @abstractmethod
+    def _apply(self, x):
+        pass        
+    
 
 class TanH(Activation):
     """Scaled hyperbolic tangent activation function.
@@ -27,7 +33,7 @@ class TanH(Activation):
         self.A = A
         self.S = S
 
-    def apply(self, x):
+    def _apply(self, x):
         Sx = self.S * x
         exp_Sx = np.exp(Sx)
         exp_neg_Sx = np.exp(-Sx)
@@ -36,5 +42,5 @@ class TanH(Activation):
 class Sigmoid(Activation):
     """Sigmoid activation function."""
 
-    def apply(self, x):
+    def _apply(self, x):
         return 1 / (1 + np.exp(-x))

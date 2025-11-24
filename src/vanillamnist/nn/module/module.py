@@ -24,12 +24,24 @@ class Module(ABC):
         self.backward_actions = ...
 
     def forward(self, x):
-        """Forward step. 
+        """Execute forward propagation through the module.
         
-        Behavior depends on the current network state.
+        This method dispatches to different forward implementations based on the
+        current network state:
+        
+        - COUNT: See :meth:`_forward_count`
+        - INIT: See :meth:`_forward_init`
+        - INFERENCE: See :meth:`_forward_inference`
+        - TRAIN: See :meth:`_forward_train`
+        
+        Args:
+            x: Input data (type varies by state, see state-specific methods above)
+        
+        Returns:
+            Output data (type varies by state, see state-specific methods above)
         """
         action = self.forward_actions[NetworkStateManager.get()]
-        logger.debug(f"state={NetworkStateManager.get().name}  action={action.__name__}  input_type={type(x)}")
+        logger.debug(f"state={NetworkStateManager.get().name}  action={action.__name__}  input_type={x}  class={self.__repr__()}")
         return action(x)
 
     @abstractmethod

@@ -10,17 +10,15 @@ from vanillamnist import NetworkStateManager, State
 class LeNet1(Module):
     """LeNet-1 convolutional neural network architecture.
 
-    Input: 8-bit grayscale image.
+    Input: 16x16 8-bit grayscale image.
     Output: value of the recognized digit in the image.
-
-    Note:
-        Activation functions have to be added in the forward step manually.
-        This allows for greater flexibility when defining a model architecture.
     """
 
     INPUT_SHAPE = (16, 16)
 
     def __init__(self, weights_path=None):
+        super().__init__()
+
         self.weights_path = weights_path
 
         # layer 1
@@ -32,7 +30,7 @@ class LeNet1(Module):
         self.conv2_3 = Conv(5, 5, 8, 4, 2, -1.0, 2, input_indices=[0,1,2,3,8,9,10,11]) # feature maps of 4x4
 
         # layer 3    
-        self.fc1 = FC(768, 30)
+        self.fc1 = FC(192, 30)
 
         # output layer
         self.fc2 = FC(30, 10)
@@ -44,6 +42,9 @@ class LeNet1(Module):
         # Computational graph adjacency lists. One for forward pass, and another with reversed edges for backward pass
         self.comp_graph_fwd = None
         self.comp_graph_bwd = None
+
+    def __repr__(self):
+        return "LeNet1()"
 
     @staticmethod
     def preprocess(image):
@@ -79,7 +80,13 @@ class LeNet1(Module):
             dict: Mapping from layer names to number of parameters.
         """
         NetworkStateManager.set(State.COUNT)
-        ...
+        report = dict()
+        total_params = 0
+        for layer_idx, (_, num_params) in enumerate(self.forward(self.INPUT_SHAPE)):
+            report[f"Layer{layer_idx+1}"] = num_params
+            total_params += num_params
+        report["TotalParameters"] = total_params
+        return report
 
     def init_weights(self):
         NetworkStateManager.set(State.INIT)
@@ -95,7 +102,32 @@ class LeNet1(Module):
             #     
             ...
 
-    def forward(self, x):
+#        """This is where input data is passed forward through the entire network."""
+        
+    def _forward_count(self, x):
+        # hidden layer number 1
+        h1 = self.conv1.forward(x)
+
+        # hidden layer number 2
+        h2_1 = self.conv2_1.forward(h1[0]) # 4x4x4
+        h2_2 = self.conv2_2.forward(h1[0]) # 4x4x4
+        h2_3 = self.conv2_3.forward(h1[0]) # 4x4x4
+        logger.debug(f"h2_1={h2_1}, h2_2={h2_2}, h2_3={h2_3}")
+        h2 = (h2_1[0][0], h2_1[0][1], h2_1[0][2] + h2_2[0][2] + h2_3[0][2])  # 4x4x12 
+
+        # hidden layer number 3
+        h2 = (h2[0] * h2[1] * h2[2], 1) # flatten
+        h3 = self.fc1.forward(h2)
+
+        # output layer
+        out = self.fc2.forward(h3[0])
+
+        return (h1, h2, h3, out)
+
+    def _forward_init(self, x):
+        raise NotImplementedError
+
+    def _forward_inference(self, x):
         if x.shape != LeNet1.INPUT_SHAPE:
             raise ValueError(f"Invalid input shape: expected {LeNet1.INPUT_SHAPE}, got {x.shape}")
 
@@ -121,7 +153,10 @@ class LeNet1(Module):
         # ? out = self.sigmoid.apply(out)
 
         return out
-        
+
+    def _forward_train(self, x):
+        raise NotImplementedError
+
     def backward(self, gradient):
-        super().backward(gradient)
         pass
+

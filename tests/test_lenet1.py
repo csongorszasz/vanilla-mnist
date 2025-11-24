@@ -2,6 +2,7 @@ import pytest
 import numpy as np
 from PIL import Image
 from vanillamnist.nn.lenet1 import LeNet1
+from loguru import logger
 
 class TestLeNet1Preprocess:
     @pytest.fixture(autouse=True)
@@ -38,3 +39,14 @@ class TestLeNet1Preprocess:
         assert np.isclose(np.mean(result), 0, atol=1e-1)
         assert np.isclose(np.std(result), 1, atol=1e-1)
         
+
+class TestLeNet1Forward:
+    @pytest.fixture
+    def new_model(self):
+        return LeNet1()
+
+    def test_count_parameters(self, new_model):
+        report = new_model.count_parameters()
+        logger.debug(report)
+
+        assert report["TotalParameters"] == 9760

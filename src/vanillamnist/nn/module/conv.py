@@ -33,6 +33,9 @@ class Conv(Module):
                 f"input_channels ({self.input_channels})"
             )
 
+    def __repr__(self):
+        return f"Conv(kernel=({self.kernel_width}x{self.kernel_height}), in_ch={self.input_channels}, out_ch={self.output_channels}, pad={self.padding}, stride={self.stride})"
+
     def _forward_count(self, x):
         out_shape = (
             (x[1] - self.kernel_width + 1 + 2*self.padding) / self.stride,

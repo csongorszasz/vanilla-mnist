@@ -11,6 +11,9 @@ class FC(Module):
         self.input_dim = input_dim
         self.output_dim = output_dim
 
+    def __repr__(self):
+        return f"FC(in_dim={self.input_dim}, out_dim={self.output_dim})"
+
     def _forward_count(self, x):
         out_shape = (self.output_dim, 1)
         num_params = self.input_dim * self.output_dim + self.output_dim
@@ -26,10 +29,3 @@ class FC(Module):
 
     def _forward_train(self, x):
         pass
-
-    def backward(self, gradient):
-        super().backward(gradient)
-        pass
-
-    
-    
