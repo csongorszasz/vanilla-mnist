@@ -33,7 +33,7 @@ class TestConv:
 
         out_shape, num_params = conv.forward(input_shape)
 
-        assert num_params == 30 # 3*3*1*3 + 3
+        assert num_params == 135 # 3*3*1*3 + 3*6*6
 
     def test_count_parameters_two_layers(self):
         NetworkStateManager.set(State.COUNT)
@@ -44,7 +44,7 @@ class TestConv:
         out_shape1, num_params1 = conv1.forward(input_shape)
         out_shape2, num_params2 = conv2.forward(out_shape1)
 
-        assert num_params1 + num_params2 == 178 # 5*5*1*4+4 + 3*3*4*2+2 = 104 + 74 = 178
+        assert num_params1 + num_params2 == 948 # 5*5*1*4+4*12*12 + 3*3*4*2+2*10*10 = 676 + 272 = 948
 
     def test_correct_shape_with_stride(self):
         NetworkStateManager.set(State.COUNT)

@@ -25,23 +25,19 @@ class Conv(Module):
         self.padding = padding
         self.padding_value = padding_value
         self.stride = stride
-        self.input_indices = input_indices
 
-        if self.input_indices is not None and len(self.input_indices) != self.input_channels:
+        if input_indices is not None and len(input_indices) != self.input_channels:
             raise ValueError(
-                f"Length of input_indices ({len(self.input_indices)}) must match "
+                f"Length of input_indices ({len(input_indices)}) must match "
                 f"input_channels ({self.input_channels})"
             )
+        self.input_indices = input_indices or list(range(self.input_channels))
 
     def __repr__(self):
         return f"Conv(kernel=({self.kernel_width}x{self.kernel_height}), in_ch={self.input_channels}, out_ch={self.output_channels}, pad={self.padding}, stride={self.stride})"
 
     def _forward_count(self, x):
-        out_shape = (
-            (x[1] - self.kernel_width + 1 + 2*self.padding) / self.stride,
-            (x[0] - self.kernel_width + 1 + 2*self.padding) / self.stride, 
-            self.output_channels
-        )
+        out_shape = self.output_shape_from_input(x)
         biases = 1
         for dim in out_shape:
             biases *= dim
@@ -53,19 +49,28 @@ class Conv(Module):
         b = 2.4 / self.fan_in()
         sample = np.random.random_sample((self.kernel_width, self.kernel_height, self.input_channels, self.output_channels))
         self.weights = a + sample * (b-a)
-        self.bias = np.zeros((self.output_channels,), dtype=np.float32)
-        out_shape = (
-            (x[1] - self.kernel_width + 1 + 2*self.padding) / self.stride,
-            (x[0] - self.kernel_width + 1 + 2*self.padding) / self.stride, 
-            self.output_channels
-        )
-        return out_shape
+        self.bias = np.zeros((self.output_channels,))
+        logger.debug(f"weights_shape={self.weights.shape}, bias_shape={self.bias.shape}")
+        return self.output_shape_from_input(x)
 
     def _forward_inference(self, x):
-        raise NotImplementedError
+        out = np.zeros(self.output_shape_from_input(x))
+        logger.debug(f"out_shape={out.shape}")
+        
         if self.padding > 0:
-            # pad out the input matrices with padding_value
-            ...
+            padded = np.zeros((x.shape[0] + 2*self.padding, x.shape[1] + 2*self.padding, x.shape[2])) + self.padding_value
+            padded[self.padding:-self.padding, self.padding:-self.padding, :] = x
+            x = padded
+
+        for channel_out in range(out.shape[2]):
+            for channel_in_counter, channel_in_index in enumerate(self.input_indices):
+                # slide the kernel over the input
+                for i in range(0, out.shape[0], self.stride):
+                    for j in range(0, out.shape[1], self.stride):
+                        # 2D cross-correlation
+                        out[i, j, channel_out] = np.matmul(x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index], self.weights[:, :, channel_in_counter, channel_out]).sum() + self.bias[channel_out]
+
+        return out
 
     def _forward_train(self, x):
         raise NotImplementedError
@@ -73,3 +78,10 @@ class Conv(Module):
     def fan_in(self):
         return self.kernel_width * self.kernel_height * self.input_channels
 
+    def output_shape_from_input(self, x):
+        input_shape = x if isinstance(x, tuple) else x.shape
+        return (
+            (input_shape[1] - self.kernel_width + 1 + 2*self.padding) // self.stride,
+            (input_shape[0] - self.kernel_width + 1 + 2*self.padding) // self.stride, 
+            self.output_channels
+        )

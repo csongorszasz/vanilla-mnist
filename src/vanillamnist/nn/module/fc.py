@@ -15,7 +15,7 @@ class FC(Module):
         return f"FC(in_dim={self.input_dim}, out_dim={self.output_dim})"
 
     def _forward_count(self, x):
-        out_shape = (self.output_dim, 1)
+        out_shape = self.output_shape_from_input(x)
         num_params = self.input_dim * self.output_dim + self.output_dim
         return out_shape, num_params
 
@@ -24,9 +24,8 @@ class FC(Module):
         b = 2.4 / self.fan_in()
         sample = np.random.random_sample((self.output_dim, self.input_dim))
         self.weights = a + sample * (b-a)
-        self.bias = np.zeros((self.output_dim,), dtype=np.float32)
-        out_shape = (self.output_dim, 1)
-        return out_shape
+        self.bias = np.zeros((self.output_dim,1))
+        return self.output_shape_from_input(x)
 
     def _forward_inference(self, x):
         return np.matmul(self.weights, x) + self.bias
@@ -36,3 +35,6 @@ class FC(Module):
 
     def fan_in(self):
         return self.input_dim    
+
+    def output_shape_from_input(self, x):
+        return (self.output_dim, 1)

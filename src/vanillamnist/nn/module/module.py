@@ -41,7 +41,8 @@ class Module(ABC):
             Output data (type varies by state, see state-specific methods above)
         """
         action = self.forward_actions[NetworkStateManager.get()]
-        logger.debug(f"state={NetworkStateManager.get().name}  class={self.__repr__()}  action={action.__name__}  input={x}")
+        input_log_str = f"input={x if isinstance(x, tuple) else 'ndarray(shape=' + str(x.shape) + ')'}"
+        logger.debug(f"state={NetworkStateManager.get().name}  class={self.__repr__()}  action={action.__name__}  {input_log_str}")
         return action(x)
 
     @abstractmethod
@@ -107,4 +108,8 @@ class Module(ABC):
     @abstractmethod
     def fan_in(self):
         """Returns the number of inputs to a unit (fan-in)."""
+        pass
+
+    @abstractmethod
+    def output_shape_from_input(self, x):
         pass

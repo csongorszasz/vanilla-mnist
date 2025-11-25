@@ -14,12 +14,13 @@ class LeNet1(Module):
     Output: value of the recognized digit in the image.
     """
 
-    INPUT_SHAPE = (16, 16)
+    INPUT_SHAPE = (16, 16, 1)
 
     def __init__(self, weights_path=None):
         super().__init__()
 
         self.weights_path = weights_path
+        self.weights_initialized = False
 
         # layer 1
         self.conv1 = Conv(5, 5, 1, 12, 2, -1.0, 2) # feature maps of 8x8
@@ -36,7 +37,7 @@ class LeNet1(Module):
         self.fc2 = FC(30, 10)
         
         # activation functions
-        self.tanh = TanH(A=..., S=...)
+        self.tanh = TanH(A=1.7159, S=2/3)
         self.sigmoid = Sigmoid()
 
         # Computational graph adjacency lists. One for forward pass, and another with reversed edges for backward pass
@@ -70,6 +71,8 @@ class LeNet1(Module):
         logger.debug(f"original pixel value distribution: mean={mean}, std={std}")
         resized_np = (resized_np - mean) / std
         logger.debug(f"standardized pixel value distribution: mean={resized_np.mean()}, std={resized_np.std()}")
+        resized_np = resized_np.reshape(16, 16, 1)  # add channel dimension
+        logger.debug(f"final preprocessed image shape: {resized_np.shape}")
         return resized_np
 
     def count_parameters(self):
@@ -90,15 +93,23 @@ class LeNet1(Module):
         report["TotalParameters"] = total_params
         return report
 
-    def init_weights(self):
+    def init_weights(self, path=None):
+        """Creates the weight tensors. If path to an input file is given, loads weights from there. Else, initializes randomly."""
         NetworkStateManager.set(State.INIT)
-
-        if self.weights_path:
-            logger.info(f"loading weights from: {self.weights_path}")
+        if path:
+            logger.info(f"loading weights from: {path}")
             ...
         else:
             logger.info(f"initializing weights randomly")
             self.forward(self.INPUT_SHAPE)
+        logger.info(f"weights initialized")
+        self.weights_initialized = True
+
+    def inference(self, x):
+        if not self.weights_initialized:
+            raise RuntimeError("weights not initialized; call init_weights() before inference")
+        NetworkStateManager.set(State.INFERENCE)
+        return self.forward(x)
 
     def _forward_count(self, x):
         # hidden layer number 1
@@ -157,7 +168,7 @@ class LeNet1(Module):
         h2 = self.tanh.apply(h2)
 
         # hidden layer number 3
-        h3 = self.fc1.forward(h2)
+        h3 = self.fc1.forward(h2.reshape(-1, 1)) # flatten
         h3 = self.tanh.apply(h3)
 
         # output layer
@@ -175,4 +186,7 @@ class LeNet1(Module):
         pass
 
     def fan_in(self):
+        raise NotImplementedError
+
+    def output_shape_from_input(self, x):
         raise NotImplementedError

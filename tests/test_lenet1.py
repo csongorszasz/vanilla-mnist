@@ -26,13 +26,13 @@ class TestLeNet1Preprocess:
     def test_resizes_to_16x16(self, grayscale_test_image_pil):
         result = LeNet1.preprocess(grayscale_test_image_pil)
 
-        assert result.shape == (16, 16)
+        assert result.shape == (16, 16, 1)
 
     def test_converts_color_to_grayscale(self, color_test_image_pil):            
         result = LeNet1.preprocess(color_test_image_pil)
         
-        assert len(result.shape) == 2
-        assert result.shape == (16, 16)
+        assert len(result.shape) == 3
+        assert result.shape[2] == 1
     
     def test_pixel_values_standardized(self, grayscale_test_image_pil):        
         result = LeNet1.preprocess(grayscale_test_image_pil)

@@ -6,13 +6,12 @@ import click
 import random
 from vanillamnist.nn.lenet1 import LeNet1
 from . import dataset
-from .preprocess import preprocess
 from loguru import logger
 import sys
 
 # Set log level
 logger.remove()
-logger.add(sys.stderr, level="TRACE")
+logger.add(sys.stdout, level="DEBUG")
 
 @click.group()
 def main():
@@ -59,7 +58,12 @@ def test_inference():
     img_preprocessed = LeNet1.preprocess(img_pil)
     img_pil.close()
     net = LeNet1()
-    out = net.forward(img_preprocessed)
+    net.init_weights()
+    out = net.inference(img_preprocessed)
+    click.echo("Network output activations:")
+    click.echo(out)
+    predicted_class = np.argmax(out)
+    click.echo(f"Predicted class: {predicted_class}")
 
 @main.command()
 def train():
