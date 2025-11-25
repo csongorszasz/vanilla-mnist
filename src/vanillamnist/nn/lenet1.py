@@ -94,18 +94,12 @@ class LeNet1(Module):
         NetworkStateManager.set(State.INIT)
 
         if self.weights_path:
-            # load weights from file
+            logger.info(f"loading weights from: {self.weights_path}")
             ...
         else:
-            # initialize weights randomly
-            #   run a dry forward pass
-            #     calculate fan-in for each unit
-            #     set weights
-            #     
-            ...
+            logger.info(f"initializing weights randomly")
+            self.forward(self.INPUT_SHAPE)
 
-#        """This is where input data is passed forward through the entire network."""
-        
     def _forward_count(self, x):
         # hidden layer number 1
         h1 = self.conv1.forward(x)
@@ -130,7 +124,22 @@ class LeNet1(Module):
         return (h1, h2, h3, out)
 
     def _forward_init(self, x):
-        raise NotImplementedError
+        # hidden layer number 1
+        h1 = self.conv1.forward(x)
+
+        # hidden layer number 2
+        h2_1 = self.conv2_1.forward(h1)
+        h2_2 = self.conv2_2.forward(h1)
+        h2_3 = self.conv2_3.forward(h1)
+        logger.debug(f"h2_1={h2_1}, h2_2={h2_2}, h2_3={h2_3}")
+        h2 = (h2_1[0], h2_1[1], h2_1[2] + h2_2[2] + h2_3[2])
+
+        # hidden layer number 3
+        h2_flat = (h2[0] * h2[1] * h2[2], 1) # flatten
+        h3 = self.fc1.forward(h2_flat)
+
+        # output layer
+        out = self.fc2.forward(h3)
 
     def _forward_inference(self, x):
         if x.shape != LeNet1.INPUT_SHAPE:
@@ -165,3 +174,5 @@ class LeNet1(Module):
     def backward(self, gradient):
         pass
 
+    def fan_in(self):
+        raise NotImplementedError

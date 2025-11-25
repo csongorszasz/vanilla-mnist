@@ -20,12 +20,19 @@ class FC(Module):
         return out_shape, num_params
 
     def _forward_init(self, x):
-        pass
-        # self.weights = np.zeros((output_dim, input_dim), dtype=np.float32)
-        # self.bias = np.zeros((output_dim, 1), dtype=np.float32)
+        a = -2.4 / self.fan_in()
+        b = 2.4 / self.fan_in()
+        sample = np.random.random_sample((self.output_dim, self.input_dim))
+        self.weights = a + sample * (b-a)
+        self.bias = np.zeros((self.output_dim,), dtype=np.float32)
+        out_shape = (self.output_dim, 1)
+        return out_shape
 
     def _forward_inference(self, x):
         return np.matmul(self.weights, x) + self.bias
 
     def _forward_train(self, x):
         pass
+
+    def fan_in(self):
+        return self.input_dim    

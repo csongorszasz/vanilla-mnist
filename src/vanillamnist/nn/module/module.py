@@ -41,7 +41,7 @@ class Module(ABC):
             Output data (type varies by state, see state-specific methods above)
         """
         action = self.forward_actions[NetworkStateManager.get()]
-        logger.debug(f"state={NetworkStateManager.get().name}  action={action.__name__}  input_type={x}  class={self.__repr__()}")
+        logger.debug(f"state={NetworkStateManager.get().name}  class={self.__repr__()}  action={action.__name__}  input={x}")
         return action(x)
 
     @abstractmethod
@@ -102,4 +102,9 @@ class Module(ABC):
         TODO
 
         """
+        pass
+
+    @abstractmethod
+    def fan_in(self):
+        """Returns the number of inputs to a unit (fan-in)."""
         pass

@@ -49,9 +49,17 @@ class Conv(Module):
         return out_shape, num_params
 
     def _forward_init(self, x):
-        raise NotImplementedError
-        # self.weights = np.zeros((kernel_width, kernel_height), dtype=np.float32)
-        # self.bias = np.zeros((1))
+        a = -2.4 / self.fan_in()
+        b = 2.4 / self.fan_in()
+        sample = np.random.random_sample((self.kernel_width, self.kernel_height, self.input_channels, self.output_channels))
+        self.weights = a + sample * (b-a)
+        self.bias = np.zeros((self.output_channels,), dtype=np.float32)
+        out_shape = (
+            (x[1] - self.kernel_width + 1 + 2*self.padding) / self.stride,
+            (x[0] - self.kernel_width + 1 + 2*self.padding) / self.stride, 
+            self.output_channels
+        )
+        return out_shape
 
     def _forward_inference(self, x):
         raise NotImplementedError
@@ -61,3 +69,7 @@ class Conv(Module):
 
     def _forward_train(self, x):
         raise NotImplementedError
+
+    def fan_in(self):
+        return self.kernel_width * self.kernel_height * self.input_channels
+

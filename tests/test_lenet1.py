@@ -55,3 +55,18 @@ class TestLeNet1Forward:
         assert report["Layer3"]["num_parameters"] == 5790
         assert report["Layer4"]["num_parameters"] == 310
         assert report["TotalParameters"] == 9760
+
+    def test_weight_init(self, new_model):
+        new_model.init_weights()
+
+        assert new_model.conv1.weights.shape == (5, 5, 1, 12)
+        assert new_model.conv1.bias.shape == (12,)
+
+        assert new_model.conv2_1.weights.shape == (5, 5, 8, 4)
+        assert new_model.conv2_1.bias.shape == (4,)
+
+        assert new_model.fc1.weights.shape == (30, 192)
+        assert new_model.fc1.bias.shape == (30,)
+
+        assert new_model.fc2.weights.shape == (10, 30)
+        assert new_model.fc2.bias.shape == (10,)
