@@ -4,6 +4,7 @@ from PIL import Image
 from vanillamnist.nn.lenet1 import LeNet1
 from loguru import logger
 import json
+from vanillamnist.nn import loss
 
 class TestLeNet1Preprocess:
     @pytest.fixture(autouse=True)
@@ -42,6 +43,11 @@ class TestLeNet1Preprocess:
         assert np.array_equal(result, flattened)
 
 class TestLeNet1Forward:
+    @pytest.fixture(autouse=True)
+    def reset_random_seed(self):
+        """Automatically reset random seed before each test."""
+        np.random.seed(42)
+
     @pytest.fixture
     def new_model(self):
         return LeNet1()
@@ -70,3 +76,28 @@ class TestLeNet1Forward:
 
         assert new_model.fc2.weights.shape == (10, 30)
         assert new_model.fc2.bias.shape == (10,)
+    
+    def test_inference(self, new_model):
+        new_model.init_weights()
+        dummy_input = np.random.rand(16, 16, 1)
+        output = new_model.inference(dummy_input)
+
+        assert output.shape == (10, 1)
+
+    def test_loss_calculation(self, new_model):
+        new_model.init_weights()
+        dummy_input = np.random.rand(16, 16, 1)
+        output = new_model.inference(dummy_input)
+
+        target = np.zeros((10, 1))
+        target[3, 0] = 1.0  # suppose the correct class is '3'
+
+        mse_loss = loss.MeanSquaredError()
+        loss_value = mse_loss.eval(output, target)
+        
+        logger.debug(f"output_activations={output.flatten()}")
+        logger.debug(f"MSEloss={loss_value}")
+        
+        assert isinstance(loss_value, float)
+        assert loss_value >= 0.0
+        
