@@ -2,7 +2,7 @@ import numpy as np
 from abc import ABC, abstractmethod
 from vanillamnist import NetworkStateManager, State
 
-class Activation:
+class Activation(ABC):
     def apply(self, x):
         """Applies the activation function on input x.
         

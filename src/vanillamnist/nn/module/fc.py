@@ -24,11 +24,11 @@ class FC(Module):
         b = 2.4 / self.fan_in()
         sample = np.random.random_sample((self.output_dim, self.input_dim))
         self.weights = a + sample * (b-a)
-        self.bias = np.zeros((self.output_dim,1))
+        self.bias = np.zeros((self.output_dim,))
         return self.output_shape_from_input(x)
 
     def _forward_inference(self, x):
-        return np.matmul(self.weights, x) + self.bias
+        return np.matmul(self.weights, x) + self.bias.reshape(-1, 1)
 
     def _forward_train(self, x):
         pass
