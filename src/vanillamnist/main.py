@@ -8,10 +8,12 @@ from vanillamnist.nn.lenet1 import LeNet1
 from . import dataset
 from loguru import logger
 import sys
+from vanillamnist.nn import loss
+from tqdm import tqdm
 
 # Set log level
 logger.remove()
-logger.add(sys.stdout, level="DEBUG")
+logger.add(sys.stdout, level="INFO")
 
 @click.group()
 def main():
@@ -64,20 +66,46 @@ def test_inference():
     click.echo(out)
     predicted_class = np.argmax(out)
     click.echo(f"Predicted class: {predicted_class}")
+    click.echo(f"Ground truth:    {label}")
 
 @main.command()
 def train():
-    """
-    for epoch in range(n_epochs):
-        shuffle_train_data()
-        for sample in train_data:
-            # forward pass with sample
-            # calculate loss
-            # backward pass
-            # update weigths
-        # calculate error rates on both train and test set
-    """
-    raise NotImplementedError
+    if not all(path.exists() for path in dataset.splits_preprocessed.values()):
+        _preprocess()
+    train_data = dataset.load_dataset(dataset.splits_preprocessed["train"])
+    test_data = dataset.load_dataset(dataset.splits_preprocessed["test"])
+
+    return
+    # instantiate network
+    net = LeNet1()
+    net.init_weights() # start from random weights
+    
+    # start the training loop
+    net.train(
+        train_data,
+        test_data,
+        1,
+        loss.MeanSquaredError()
+    )
+
+def _preprocess():
+    """Preprocesses all data splits and saves them for later use."""
+    for split in dataset.splits:
+        df_input = pd.read_parquet(dataset.splits[split])
+        data_preprocessed = []
+        for _, row in tqdm(df_input.iterrows(), total=df_input.shape[0], desc=f"Preprocessing {split} set"):
+            img_bytes = row.image["bytes"]
+            label = row.label
+            img_pil = Image.open(BytesIO(img_bytes))
+            img_preprocessed = LeNet1.preprocess(img_pil)
+            data_preprocessed.append({
+                "image": img_preprocessed.flatten(),
+                "label": label
+            })
+            img_pil.close()
+        df_preprocessed = pd.DataFrame(data_preprocessed)
+        df_preprocessed.to_parquet(dataset.splits_preprocessed[split])
+        click.echo(f"Saved to: {dataset.splits_preprocessed[split]}")
 
 @main.command()
 def draw():

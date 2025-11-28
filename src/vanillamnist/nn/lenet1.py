@@ -6,6 +6,9 @@ from PIL import Image
 from .module.module import Module
 from loguru import logger
 from vanillamnist import NetworkStateManager, State
+import pandas as pd
+from tqdm import tqdm
+from ..dataset import load_batch
 
 class LeNet1(Module):
     """LeNet-1 convolutional neural network architecture.
@@ -51,7 +54,7 @@ class LeNet1(Module):
     def preprocess(image):
         """Prepare raw image for being passed through this network.
 
-        Convert to grayscale if needed, resize, standardize.
+        Convert to grayscale if needed, resize, normalize pixel values.
 
         Args:
             image (PIL.Image): Input image.
@@ -65,14 +68,10 @@ class LeNet1(Module):
         # resize to 16x16
         resized = grayscale.resize((16, 16), Image.Resampling.BILINEAR)
         logger.debug(f"grayscale, resized image object: {resized}")
-        # standardize
+        # normalize pixel values to [-1,1]
         resized_np = np.array(resized)
-        mean, std = resized_np.mean(), resized_np.std()
-        logger.debug(f"original pixel value distribution: mean={mean}, std={std}")
-        resized_np = (resized_np - mean) / std
-        logger.debug(f"standardized pixel value distribution: mean={resized_np.mean()}, std={resized_np.std()}")
+        resized_np = (resized_np - 127.5) / 127.5
         resized_np = resized_np.reshape(16, 16, 1)  # add channel dimension
-        logger.debug(f"final preprocessed image shape: {resized_np.shape}")
         return resized_np
 
     def count_parameters(self):
@@ -110,6 +109,59 @@ class LeNet1(Module):
             raise RuntimeError("weights not initialized; call init_weights() before inference")
         NetworkStateManager.set(State.INFERENCE)
         return self.forward(x)
+
+    def train(self, train_data, test_data, n_epochs, loss_obj, batch_size):
+        """The training loop.
+
+        Args:
+            train_data (pd.DataFrame): training dataset
+            test_data (pd.DataFrame): testing dataset
+            n_epochs (int): number of epochs to train for
+            loss_obj (Loss): loss function object
+            batch_size (int): size of each training batch
+        """
+        if not self.weights_initialized:
+            raise RuntimeError("weights not initialized; call init_weights() before training")
+        NetworkStateManager.set(State.TRAIN)
+        logger.info(f"starting training [n_epochs={n_epochs}, loss={loss_obj}], batch_size={batch_size}]")
+        
+        for epoch in range(n_epochs):
+            shuffled_train_data = train_data.sample(frac=1).reset_index(drop=True)
+
+            cnt_correct_train = 0
+            avg_loss = 0.0
+            for batch in tqdm(load_batch(shuffled_train_data, batch_size), total=len(train_data)//batch_size, desc=f"epoch={epoch+1} | avg_loss={avg_loss:.6f}"):
+                for sample in batch.iterrows():
+                    img, lbl = sample.image, sample.label
+                    # forward pass with sample
+                    out = self.forward(img)
+                    predicted_label = np.argmax(out)
+                    cnt_correct_train += (predicted_label == lbl)
+                    # calculate loss
+                    ground_truth_vec = np.zeros((out.shape[0],)) # one-hot vector
+                    ground_truth_vec[lbl] = 1.0 # only the correct class has non-zero value
+                    loss = loss_obj.eval(out, ground_truth_vec)
+                    avg_loss += loss / len(train_data)
+                    # backward pass
+                    ...
+                    # update weigths
+                    ...
+            
+            # calculate train accuracy
+            train_accuracy = cnt_correct_train / len(train_data)
+
+            # calculate test accuracy
+            cnt_correct_test = 0
+            NetworkStateManager.set(State.INFERENCE)
+            for _, sample in test_data.iterrows():
+                img, lbl = sample.image, sample.label
+                out = self.forward(img)
+                predicted_label = np.argmax(out)
+                cnt_correct_test += (predicted_label == lbl)
+            test_accuracy = cnt_correct_test / len(test_data)
+            NetworkStateManager.set(State.TRAIN)
+
+            logger.info(f"train_accuracy={train_accuracy*100:.2f}% | test_accuracy={test_accuracy*100:.2f}%")
 
     def _forward_count(self, x):
         # hidden layer number 1
@@ -175,12 +227,12 @@ class LeNet1(Module):
         out = self.fc2.forward(h3)
         out = self.tanh.apply(out)
 
-        # ? out = self.sigmoid.apply(out)
+        out = self.sigmoid.apply(out)
 
         return out
 
     def _forward_train(self, x):
-        raise NotImplementedError
+        return self._forward_inference(x)
 
     def backward(self, gradient):
         pass

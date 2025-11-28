@@ -33,13 +33,13 @@ class TestLeNet1Preprocess:
         
         assert len(result.shape) == 3
         assert result.shape[2] == 1
-    
-    def test_pixel_values_standardized(self, grayscale_test_image_pil):        
+        
+    def test_flatten_deflatten_unchanged(self, grayscale_test_image_pil):
         result = LeNet1.preprocess(grayscale_test_image_pil)
 
-        assert np.isclose(np.mean(result), 0, atol=1e-1)
-        assert np.isclose(np.std(result), 1, atol=1e-1)
+        flattened = result.flatten().reshape(16, 16, 1)
         
+        assert np.array_equal(result, flattened)
 
 class TestLeNet1Forward:
     @pytest.fixture
