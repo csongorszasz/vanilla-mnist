@@ -8,7 +8,6 @@ from vanillamnist.nn.lenet1 import LeNet1
 from . import dataset
 from loguru import logger
 import sys
-from vanillamnist.nn import loss
 from tqdm import tqdm
 
 # Set log level
@@ -62,11 +61,13 @@ def test_inference():
     net = LeNet1()
     net.init_weights()
     out = net.inference(img_preprocessed)
-    click.echo("Network output activations:")
-    click.echo(out)
+    click.echo("Network output activations:\n--")
+    click.echo("\n".join(f"{i} : {float(activation):.6f}" for i, activation in enumerate(out)))
     predicted_class = np.argmax(out)
-    click.echo(f"Predicted class: {predicted_class}")
+    click.echo(f"--\nPredicted class: {predicted_class}")
     click.echo(f"Ground truth:    {label}")
+    loss = net.loss_.eval(out, np.eye(10)[label] * 4 - 2)  # target in quasilinear range of sigmoid
+    click.echo(f"Loss ({net.loss_}): {loss:.6f}")
 
 @main.command()
 def train():
@@ -75,7 +76,6 @@ def train():
     train_data = dataset.load_dataset(dataset.splits_preprocessed["train"])
     test_data = dataset.load_dataset(dataset.splits_preprocessed["test"])
 
-    return
     # instantiate network
     net = LeNet1()
     net.init_weights() # start from random weights
@@ -85,7 +85,7 @@ def train():
         train_data,
         test_data,
         1,
-        loss.MeanSquaredError()
+        1
     )
 
 def _preprocess():

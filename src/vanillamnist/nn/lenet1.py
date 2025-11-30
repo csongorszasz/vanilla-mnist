@@ -9,6 +9,7 @@ from vanillamnist import NetworkStateManager, State
 import pandas as pd
 from tqdm import tqdm
 from ..dataset import load_batch
+from . import loss
 
 class LeNet1(Module):
     """LeNet-1 convolutional neural network architecture.
@@ -42,6 +43,8 @@ class LeNet1(Module):
         # activation functions
         self.tanh = TanH(A=1.7159, S=2/3)
         self.sigmoid = Sigmoid()
+
+        self.loss_ = loss.MeanSquaredError()
 
         # Computational graph adjacency lists. One for forward pass, and another with reversed edges for backward pass
         self.comp_graph_fwd = None
@@ -110,58 +113,92 @@ class LeNet1(Module):
         NetworkStateManager.set(State.INFERENCE)
         return self.forward(x)
 
-    def train(self, train_data, test_data, n_epochs, loss_obj, batch_size):
+    def train(self, train_data, test_data, n_epochs, batch_size):
         """The training loop.
 
         Args:
             train_data (pd.DataFrame): training dataset
             test_data (pd.DataFrame): testing dataset
             n_epochs (int): number of epochs to train for
-            loss_obj (Loss): loss function object
             batch_size (int): size of each training batch
         """
         if not self.weights_initialized:
             raise RuntimeError("weights not initialized; call init_weights() before training")
         NetworkStateManager.set(State.TRAIN)
-        logger.info(f"starting training [n_epochs={n_epochs}, loss={loss_obj}], batch_size={batch_size}]")
+        logger.info(f"launching training [n_epochs={n_epochs}, loss={self.loss_}], batch_size={batch_size}]")
         
+        n_batches = len(train_data) // batch_size
         for epoch in range(n_epochs):
             shuffled_train_data = train_data.sample(frac=1).reset_index(drop=True)
-
             cnt_correct_train = 0
             avg_loss = 0.0
-            for batch in tqdm(load_batch(shuffled_train_data, batch_size), total=len(train_data)//batch_size, desc=f"epoch={epoch+1} | avg_loss={avg_loss:.6f}"):
-                for sample in batch.iterrows():
-                    img, lbl = sample.image, sample.label
-                    # forward pass with sample
-                    out = self.forward(img)
-                    predicted_label = np.argmax(out)
-                    cnt_correct_train += (predicted_label == lbl)
-                    # calculate loss
-                    ground_truth_vec = np.zeros((out.shape[0],)) # one-hot vector
-                    ground_truth_vec[lbl] = 1.0 # only the correct class has non-zero value
-                    loss = loss_obj.eval(out, ground_truth_vec)
-                    avg_loss += loss / len(train_data)
-                    # backward pass
-                    ...
-                    # update weigths
-                    ...
+            for batch in tqdm(load_batch(shuffled_train_data, batch_size), total=n_batches, desc=f"epoch={epoch+1} | avg_loss={avg_loss:.6f}"):
+                cnt_correct, loss = self._process_batch(batch)
+                cnt_correct_train += cnt_correct
+                avg_loss += loss / n_batches
             
-            # calculate train accuracy
             train_accuracy = cnt_correct_train / len(train_data)
-
-            # calculate test accuracy
-            cnt_correct_test = 0
-            NetworkStateManager.set(State.INFERENCE)
-            for _, sample in test_data.iterrows():
-                img, lbl = sample.image, sample.label
-                out = self.forward(img)
-                predicted_label = np.argmax(out)
-                cnt_correct_test += (predicted_label == lbl)
-            test_accuracy = cnt_correct_test / len(test_data)
-            NetworkStateManager.set(State.TRAIN)
+            test_accuracy = self._accuracy(test_data)
 
             logger.info(f"train_accuracy={train_accuracy*100:.2f}% | test_accuracy={test_accuracy*100:.2f}%")
+
+    def _process_batch(self, batch):
+        """Processes a single training batch: forward pass, loss calculation, backward pass, weights update.
+        
+        Args:
+            batch (pd.DataFrame): training samples
+
+        Returns:
+            tuple: (number of correct predictions in the batch, mean loss over the batch)
+        """
+        cnt_correct = 0
+        total_loss = 0
+        for sample in batch.iterrows():
+            img, lbl = sample.image, sample.label
+            
+            # forward pass with sample
+            out = self.forward(img)
+            predicted_label = np.argmax(out)
+            cnt_correct += (predicted_label == lbl)
+            
+            # define target output values as a one-hot vector
+            #   stay within the quasilinear range of the sigmoid: x=[-2,2]
+            #       incorrect_class=-2 | correct_class=2
+            ground_truth_vec = np.zeros((out.shape[0],)) - 2 
+            ground_truth_vec[lbl] = 2.0
+            
+            # calculate loss
+            loss_ = self.loss_.eval(out, ground_truth_vec)
+            total_loss += loss_
+
+            # backward pass
+            ...
+            
+            # update weigths
+            ...
+
+        return cnt_correct, np.mean(total_loss)
+
+    def _accuracy(self, test_data):
+        """Calculates network inference accuracy on a given test dataset.
+        
+        Args:
+            test_data (pd.DataFrame): testing dataset
+
+        Returns:
+            float: value in [0,1]
+        """
+        prev_state = NetworkStateManager.get()
+        cnt_correct = 0
+        NetworkStateManager.set(State.INFERENCE)
+        for _, sample in test_data.iterrows():
+            img, lbl = sample.image, sample.label
+            out = self.forward(img)
+            predicted_label = np.argmax(out)
+            cnt_correct += (predicted_label == lbl)
+        accuracy = cnt_correct / len(test_data)
+        NetworkStateManager.set(prev_state)
+        return accuracy
 
     def _forward_count(self, x):
         # hidden layer number 1
@@ -202,7 +239,7 @@ class LeNet1(Module):
         h3 = self.fc1.forward(h2_flat)
 
         # output layer
-        out = self.fc2.forward(h3)
+        _ = self.fc2.forward(h3)
 
     def _forward_inference(self, x):
         if x.shape != LeNet1.INPUT_SHAPE:
@@ -225,8 +262,6 @@ class LeNet1(Module):
 
         # output layer
         out = self.fc2.forward(h3)
-        out = self.tanh.apply(out)
-
         out = self.sigmoid.apply(out)
 
         return out

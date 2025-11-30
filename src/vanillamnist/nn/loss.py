@@ -11,6 +11,9 @@ class Loss(ABC):
         """
         pass
 
+    def __str__(self):
+        return self.__class__.__name__
+
 class MeanSquaredError(Loss):
     def eval(self, prediction, grount_truth):
         return np.mean((grount_truth - prediction) ** 2)
