@@ -18,7 +18,12 @@ class Activation(ABC):
 
     @abstractmethod
     def _apply(self, x):
-        pass        
+        pass
+
+    @abstractmethod
+    def grad(self, x):
+        """Returns the gradient of the activation function at input x."""
+        pass
     
 
 class TanH(Activation):
@@ -39,8 +44,19 @@ class TanH(Activation):
         exp_neg_Sx = np.exp(-Sx)
         return self.A * (exp_Sx - exp_neg_Sx) / (exp_Sx + exp_neg_Sx)
 
+    def grad(self, x):
+        Sx = self.S * x
+        exp_Sx = np.exp(Sx)
+        exp_neg_Sx = np.exp(-Sx)
+        return self.A * (1 - ((exp_Sx - exp_neg_Sx) / (exp_Sx + exp_neg_Sx))**2) * self.S
+
+
 class Sigmoid(Activation):
     """Sigmoid activation function."""
 
     def _apply(self, x):
         return 1 / (1 + np.exp(-x))
+
+    def grad(self, x):
+        sigmoid_x = self._apply(x)
+        return sigmoid_x * (1 - sigmoid_x)

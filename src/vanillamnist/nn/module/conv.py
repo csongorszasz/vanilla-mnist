@@ -36,7 +36,7 @@ class Conv(Module):
     def __repr__(self):
         return f"Conv(kernel=({self.kernel_width}x{self.kernel_height}), in_ch={self.input_channels}, out_ch={self.output_channels}, pad={self.padding}, stride={self.stride})"
 
-    def _forward_count(self, x):
+    def _forward_count(self, x, y=None):
         out_shape = self.output_shape_from_input(x)
         biases = 1
         for dim in out_shape:
@@ -44,7 +44,7 @@ class Conv(Module):
         num_params = self.kernel_width * self.kernel_height * self.input_channels * self.output_channels + biases
         return out_shape, num_params
 
-    def _forward_init(self, x):
+    def _forward_init(self, x, y=None):
         a = -2.4 / self.fan_in()
         b = 2.4 / self.fan_in()
         sample = np.random.random_sample((self.kernel_width, self.kernel_height, self.input_channels, self.output_channels))
@@ -53,7 +53,7 @@ class Conv(Module):
         logger.debug(f"weights_shape={self.weights.shape}, bias_shape={self.bias.shape}")
         return self.output_shape_from_input(x)
 
-    def _forward_inference(self, x):
+    def _forward_inference(self, x, y=None):
         out = np.zeros(self.output_shape_from_input(x))
         logger.debug(f"out_shape={out.shape}")
         
@@ -72,7 +72,7 @@ class Conv(Module):
 
         return out
 
-    def _forward_train(self, x):
+    def _forward_train(self, x, y=None):
         raise NotImplementedError
 
     def fan_in(self):

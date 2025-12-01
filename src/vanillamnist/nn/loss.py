@@ -11,9 +11,18 @@ class Loss(ABC):
         """
         pass
 
+    @abstractmethod
+    def grad(self, prediction, ground_truth):
+        """Returns the gradient of the loss."""
+        pass
+
     def __str__(self):
         return self.__class__.__name__
 
 class MeanSquaredError(Loss):
     def eval(self, prediction, grount_truth):
-        return np.mean((grount_truth - prediction) ** 2)
+        return np.mean((prediction - grount_truth) ** 2)
+
+    def grad(self, prediction, ground_truth):
+        return 2 * (prediction - ground_truth) / prediction.shape[0]
+

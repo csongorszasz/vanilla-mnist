@@ -9,13 +9,17 @@ from vanillamnist import NetworkStateManager, State
 import pandas as pd
 from tqdm import tqdm
 from ..dataset import load_batch
-from . import loss
+from . import loss, optimizer
 
 class LeNet1(Module):
     """LeNet-1 convolutional neural network architecture.
 
     Input: 16x16 8-bit grayscale image.
     Output: value of the recognized digit in the image.
+
+    Note:
+        Default loss function: :class:`<vanillamnist.nn.loss.MeanSquaredError>`
+        Default optimizer: :class:`<vanillamnist.nn.optimizer.StochasticGradientDescent>`
     """
 
     INPUT_SHAPE = (16, 16, 1)
@@ -45,6 +49,7 @@ class LeNet1(Module):
         self.sigmoid = Sigmoid()
 
         self.loss_ = loss.MeanSquaredError()
+        self.optimizer_ = optimizer.StochasticGradientDescent()
 
         # Computational graph adjacency lists. One for forward pass, and another with reversed edges for backward pass
         self.comp_graph_fwd = None
@@ -155,28 +160,12 @@ class LeNet1(Module):
         total_loss = 0
         for sample in batch.iterrows():
             img, lbl = sample.image, sample.label
-            
-            # forward pass with sample
-            out = self.forward(img)
+            out, loss_, loss_grad = self.forward(img, lbl)
+            total_loss += loss_
             predicted_label = np.argmax(out)
             cnt_correct += (predicted_label == lbl)
-            
-            # define target output values as a one-hot vector
-            #   stay within the quasilinear range of the sigmoid: x=[-2,2]
-            #       incorrect_class=-2 | correct_class=2
-            ground_truth_vec = np.zeros((out.shape[0],)) - 2 
-            ground_truth_vec[lbl] = 2.0
-            
-            # calculate loss
-            loss_ = self.loss_.eval(out, ground_truth_vec)
-            total_loss += loss_
-
-            # backward pass
-            ...
-            
-            # update weigths
-            ...
-
+            self.backward(loss_grad)
+            self.update()
         return cnt_correct, np.mean(total_loss)
 
     def _accuracy(self, test_data):
@@ -200,7 +189,7 @@ class LeNet1(Module):
         NetworkStateManager.set(prev_state)
         return accuracy
 
-    def _forward_count(self, x):
+    def _forward_count(self, x, y=None):
         # hidden layer number 1
         h1 = self.conv1.forward(x)
 
@@ -223,7 +212,7 @@ class LeNet1(Module):
 
         return (h1, h2, h3, out)
 
-    def _forward_init(self, x):
+    def _forward_init(self, x, y=None):
         # hidden layer number 1
         h1 = self.conv1.forward(x)
 
@@ -241,7 +230,7 @@ class LeNet1(Module):
         # output layer
         _ = self.fc2.forward(h3)
 
-    def _forward_inference(self, x):
+    def _forward_inference(self, x, y=None):
         if x.shape != LeNet1.INPUT_SHAPE:
             raise ValueError(f"Invalid input shape: expected {LeNet1.INPUT_SHAPE}, got {x.shape}")
 
@@ -266,14 +255,64 @@ class LeNet1(Module):
 
         return out
 
-    def _forward_train(self, x):
-        return self._forward_inference(x)
+    def _forward_train(self, x, y=None):
+        if x.shape != LeNet1.INPUT_SHAPE:
+            raise ValueError(f"Invalid input shape: expected {LeNet1.INPUT_SHAPE}, got {x.shape}")
+        if y is None:
+            raise ValueError("target label 'y' must be provided in TRAIN state")
+
+        # hidden layer number 1
+        self.h1 = self.conv1.forward(x)        # pre-activations
+        self.h1_act = self.tanh.apply(self.h1) # activations
+
+        # hidden layer number 2
+        h2_1 = self.conv2_1.forward(self.h1_act) # 4x4x4
+        h2_2 = self.conv2_2.forward(self.h1_act) # 4x4x4
+        h2_3 = self.conv2_3.forward(self.h1_act) # 4x4x4
+        self.h2 = np.concatenate((h2_1, h2_2, h2_3), axis=2)  # 4x4x12
+        self.h2_act = self.tanh.apply(self.h2)
+
+        # hidden layer number 3
+        self.h3 = self.fc1.forward(self.h2_act.reshape(-1, 1)) # flatten
+        self.h3_act = self.tanh.apply(self.h3)
+
+        # output layer
+        self.out = self.fc2.forward(self.h3_act)
+        self.out_act = self.sigmoid.apply(self.out)
+
+        # define target output values as a one-hot vector
+        #   stay within the quasilinear range of the sigmoid: x=[-2,2]
+        #       incorrect_class=-2 | correct_class=2
+        ground_truth_vec = np.zeros((self.out_act.shape[0],)) - 2
+        ground_truth_vec[y] = 2.0
+        
+        return (
+            self.out_act,
+            self.loss_.eval(self.out_act, ground_truth_vec),
+            self.loss_.grad(self.out_act, ground_truth_vec)    
+        )
 
     def backward(self, gradient):
-        pass
+        # `gradient` argument is the gradient of the loss w.r.t output layer activations
+
+        g_out = gradient.reshape(-1) @ np.diag(self.sigmoid.grad(self.out).reshape(-1)) # gradient of loss w.r.t output layer pre-activations
+        
+        g_h3_act = self.fc2.backward(g_out)
+        g_h3 = g_h3_act.reshape(-1) @ np.diag(self.tanh.grad(self.h3).reshape(-1))
+
+        g_h2_act = self.fc1.backward(g_h3)
+        g_h2 = g_h2_act.reshape(-1) @ np.diag(self.tanh.grad(self.h2))
+
+        g_h1_act = np.sum(conv_layer.backward(g_h2) for conv_layer in self.h2) # gradients of convolutional layer w.r.t an input unit are accumulated due to weight sharing
+        g_h1 = g_h1_act @ np.diag(self.tanh.grad(self.h1))
+    
+    def update(self):
+        ...
 
     def fan_in(self):
         raise NotImplementedError
-
+    
     def output_shape_from_input(self, x):
         raise NotImplementedError
+
+np.tra

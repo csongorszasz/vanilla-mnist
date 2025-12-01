@@ -13,6 +13,9 @@ class Module(ABC):
     def __init__(self):
         self.weights = None
         self.bias = None
+
+        self.grad_weights = None
+        self.grad_bias = None
         
         self.forward_actions = {
             State.COUNT: self._forward_count,
@@ -21,9 +24,7 @@ class Module(ABC):
             State.TRAIN: self._forward_train
         }
 
-        self.backward_actions = ...
-
-    def forward(self, x):
+    def forward(self, x, y=None):
         """Execute forward propagation through the module.
         
         This method dispatches to different forward implementations based on the
@@ -36,6 +37,7 @@ class Module(ABC):
         
         Args:
             x: Input data (type varies by state, see state-specific methods above)
+            y: Optional target data
         
         Returns:
             Output data (type varies by state, see state-specific methods above)
@@ -43,14 +45,15 @@ class Module(ABC):
         action = self.forward_actions[NetworkStateManager.get()]
         input_log_str = f"input={x if isinstance(x, tuple) else 'ndarray(shape=' + str(x.shape) + ')'}"
         logger.debug(f"state={NetworkStateManager.get().name}  class={self.__repr__()}  action={action.__name__}  {input_log_str}")
-        return action(x)
+        return action(x, y)
 
     @abstractmethod
-    def _forward_count(self, x):
+    def _forward_count(self, x, y=None):
         """Forward step in COUNT state.
 
         Args:
             x (tuple): Input tensor shape.
+            y: ignored.
 
         Returns:
             tuple:
@@ -60,13 +63,14 @@ class Module(ABC):
         pass
 
     @abstractmethod
-    def _forward_init(self, x):
+    def _forward_init(self, x, y=None):
         """Forward step in INIT state.
 
         Initializes weights and biases.
 
         Args:
             x (tuple): Input tensor shape.
+            y: ignored.
         
         Returns:
             tuple: Output tensor shape.
@@ -74,11 +78,12 @@ class Module(ABC):
         pass
 
     @abstractmethod
-    def _forward_inference(self, x):
+    def _forward_inference(self, x, y=None):
         """Forward step in INFERENCE state.
 
         Args:
             x (ndarray): Input tensor.
+            y: ignored.
 
         Returns:
             ndarray: Output tensor.
@@ -86,23 +91,39 @@ class Module(ABC):
         pass
 
     @abstractmethod
-    def _forward_train(self, x):
+    def _forward_train(self, x, y=None):
         """Forward step in TRAIN state.
+
+        Saves layer outputs as instance attributes for use in backpropagation.
+        Computes loss against grount truth label or tensor.
 
         Args:
             x (ndarray): Input tensor.
+            y (ndarray, optional): Target tensor.
 
         Returns:
-            ndarray: Output tensor.
+            tuple:
+                - ndarray: Output tensor.
+                - float: Loss value.
+                - float: Loss gradient w.r.t. output tensor.
         """
         pass
 
+    @abstractmethod
     def backward(self, gradient):
         """Backward step.
         
-        TODO
+        Args:
+            gradient (ndarray): Backpropagated gradient from the next layer.
 
+        Returns:
+            ndarray: Gradients of the output neurons of this module with respect to their input.
         """
+        pass
+
+    @abstractmethod
+    def update(self):
+        """Updates the weights and biases using the computed gradients."""
         pass
 
     @abstractmethod
