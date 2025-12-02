@@ -109,7 +109,6 @@ class Module(ABC):
         """
         pass
 
-    @abstractmethod
     def backward(self, gradient):
         """Backward step.
         
@@ -119,6 +118,12 @@ class Module(ABC):
         Returns:
             ndarray: Gradients of the output neurons of this module with respect to their input.
         """
+        x_log_str = f"x(input)=ndarray(shape={self.x.shape})" if hasattr(self, 'x') else ''
+        logger.debug(f"state={NetworkStateManager.get().name}  class={self.__repr__()}  gradient=ndarray(shape={gradient.shape})  {x_log_str}")
+        return self._backward(gradient)
+
+    @abstractmethod
+    def _backward(self, gradient):
         pass
 
     @abstractmethod
@@ -132,5 +137,5 @@ class Module(ABC):
         pass
 
     @abstractmethod
-    def output_shape_from_input(self, x):
+    def output_shape_from_raw_input(self, x):
         pass

@@ -37,7 +37,7 @@ class Conv(Module):
         return f"Conv(kernel=({self.kernel_width}x{self.kernel_height}), in_ch={self.input_channels}, out_ch={self.output_channels}, pad={self.padding}, stride={self.stride})"
 
     def _forward_count(self, x, y=None):
-        out_shape = self.output_shape_from_input(x)
+        out_shape = self.output_shape_from_raw_input(x)
         biases = 1
         for dim in out_shape:
             biases *= dim
@@ -51,37 +51,66 @@ class Conv(Module):
         self.weights = a + sample * (b-a)
         self.bias = np.zeros((self.output_channels,))
         logger.debug(f"weights_shape={self.weights.shape}, bias_shape={self.bias.shape}")
-        return self.output_shape_from_input(x)
+        return self.output_shape_from_raw_input(x)
 
-    def _forward_inference(self, x, y=None):
-        out = np.zeros(self.output_shape_from_input(x))
-        logger.debug(f"out_shape={out.shape}")
-        
+    def _do_padding(self, x):
         if self.padding > 0:
             padded = np.zeros((x.shape[0] + 2*self.padding, x.shape[1] + 2*self.padding, x.shape[2])) + self.padding_value
             padded[self.padding:-self.padding, self.padding:-self.padding, :] = x
-            x = padded
+            return padded
+        return x
 
+    def _compute_output(self, x):
+        out = np.zeros(self.output_shape_from_padded_input(x))
+        logger.debug(f"out_shape={out.shape}")
         for channel_out in range(out.shape[2]):
             for channel_in_counter, channel_in_index in enumerate(self.input_indices):
                 # slide the kernel over the input
                 for i in range(0, out.shape[0], self.stride):
                     for j in range(0, out.shape[1], self.stride):
                         # 2D cross-correlation
-                        out[i, j, channel_out] = np.matmul(x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index], self.weights[:, :, channel_in_counter, channel_out]).sum() + self.bias[channel_out]
-
+                        out[i, j, channel_out] = (x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] @ self.weights[:, :, channel_in_counter, channel_out]).sum() + self.bias[channel_out]
         return out
 
-    def _forward_train(self, x, y=None):
-        raise NotImplementedError
+    def _forward_inference(self, x, y=None):      
+        x = self._do_padding(x)
+        return self._compute_output(x)
 
+    def _forward_train(self, x, y=None):
+        self.x = self._do_padding(x)
+        return self._compute_output(self.x)
+
+    def _backward(self, gradient):
+        grad_in = np.zeros(self.x.shape) # gradient w.r.t the input
+        for channel_out in range(self.output_channels):
+            for channel_in_counter, channel_in_index in enumerate(self.input_indices):
+                # compute the gradient w.r.t to every input neuron
+                #   slide the kernel with stride=1
+                for i in range(0, self.x.shape[0] - self.kernel_height + 1, self.stride):
+                    for j in range(0, self.x.shape[1] - self.kernel_width + 1, self.stride):
+                        grad_in_patch = gradient[i, j, channel_out] @ self.weights[:, :, channel_in_counter, channel_out]
+                        ...
+                        
+        # gradients of convolutional layer w.r.t an input unit are accumulated due to weight sharing
+
+    def update(self):
+        logger.info("simulated parameter update")
+    
     def fan_in(self):
         return self.kernel_width * self.kernel_height * self.input_channels
 
-    def output_shape_from_input(self, x):
+    def output_shape_from_raw_input(self, x):
         input_shape = x if isinstance(x, tuple) else x.shape
         return (
             (input_shape[1] - self.kernel_width + 1 + 2*self.padding) // self.stride,
             (input_shape[0] - self.kernel_width + 1 + 2*self.padding) // self.stride, 
+            self.output_channels
+        )
+    
+    def output_shape_from_padded_input(self, x):
+        input_shape = x if isinstance(x, tuple) else x.shape
+        return (
+            (input_shape[1] - self.kernel_width + 1) // self.stride,
+            (input_shape[0] - self.kernel_width + 1) // self.stride, 
             self.output_channels
         )

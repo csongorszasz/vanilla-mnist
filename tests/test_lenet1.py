@@ -5,6 +5,9 @@ from vanillamnist.nn.lenet1 import LeNet1
 from loguru import logger
 import json
 from vanillamnist.nn import loss
+import pandas as pd
+from vanillamnist.dataset import load_batch
+from vanillamnist import NetworkStateManager, State
 
 class TestLeNet1Preprocess:
     @pytest.fixture(autouse=True)
@@ -82,7 +85,7 @@ class TestLeNet1Forward:
         dummy_input = np.random.rand(16, 16, 1)
         output = new_model.inference(dummy_input)
 
-        assert output.shape == (10, 1)
+        assert output.shape == (10,)
 
     def test_loss_calculation(self, new_model):
         new_model.init_weights()
@@ -101,3 +104,36 @@ class TestLeNet1Forward:
         assert isinstance(loss_value, float)
         assert loss_value >= 0.0
         
+class TestLenet1ForwardBackward:
+    @pytest.fixture(autouse=True)
+    def reset_random_seed(self):
+        """Automatically reset random seed before each test."""
+        np.random.seed(42)
+
+    @pytest.fixture
+    def new_model(self):
+        return LeNet1()
+
+    @pytest.fixture
+    def random_train_data_dataframe(self):
+        data = []
+        for _ in range(100):
+            img = np.random.rand(16, 16, 1).flatten()
+            label = np.random.randint(0, 10)
+            data.append({"image": img, "label": label})
+        return pd.DataFrame(data)
+    
+    # @pytest.mark.parametrize("batch_size", [1, 5, 10])
+    @pytest.mark.parametrize("batch_size", [1])
+    def test_process_train_batch(self, new_model, random_train_data_dataframe, batch_size):
+        new_model.init_weights()
+
+        NetworkStateManager.set(State.TRAIN)
+        batch = next(load_batch(random_train_data_dataframe, batch_size))
+
+        _, loss_ = new_model._process_train_batch(batch)
+
+        logger.debug(f"Loss after processing batch: {loss_}")
+
+        assert isinstance(loss_, float)
+        assert loss_ >= 0.0

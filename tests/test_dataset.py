@@ -1,5 +1,6 @@
 import pytest
 from vanillamnist import dataset
+import pandas as pd
 
 class TestDataset:
     @pytest.fixture
@@ -30,3 +31,8 @@ class TestDataset:
         for batch in dataset.load_batch(test_data, batch_size):
             total_samples += len(batch)
         assert total_samples == len(test_data)
+
+    def test_batch_is_dataframe(self, train_data):
+        batch_size = 32
+        batch = next(dataset.load_batch(train_data, batch_size))
+        assert isinstance(batch, pd.DataFrame)

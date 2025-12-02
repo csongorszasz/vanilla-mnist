@@ -1,6 +1,7 @@
 import numpy as np
 from abc import ABC, abstractmethod
 from vanillamnist import NetworkStateManager, State
+from loguru import logger
 
 class Activation(ABC):
     def apply(self, x):
@@ -48,7 +49,9 @@ class TanH(Activation):
         Sx = self.S * x
         exp_Sx = np.exp(Sx)
         exp_neg_Sx = np.exp(-Sx)
-        return self.A * (1 - ((exp_Sx - exp_neg_Sx) / (exp_Sx + exp_neg_Sx))**2) * self.S
+        out = self.A * (1 - ((exp_Sx - exp_neg_Sx) / (exp_Sx + exp_neg_Sx))**2) * self.S
+        logger.debug(f"input.shape={x.shape}  grad.shape={out.shape}")
+        return out
 
 
 class Sigmoid(Activation):
@@ -59,4 +62,6 @@ class Sigmoid(Activation):
 
     def grad(self, x):
         sigmoid_x = self._apply(x)
-        return sigmoid_x * (1 - sigmoid_x)
+        out = sigmoid_x * (1 - sigmoid_x)
+        logger.debug(f"input.shape={x.shape}  grad.shape={out.shape}")
+        return out

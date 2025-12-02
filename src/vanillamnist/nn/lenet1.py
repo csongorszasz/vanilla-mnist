@@ -49,11 +49,7 @@ class LeNet1(Module):
         self.sigmoid = Sigmoid()
 
         self.loss_ = loss.MeanSquaredError()
-        self.optimizer_ = optimizer.StochasticGradientDescent()
-
-        # Computational graph adjacency lists. One for forward pass, and another with reversed edges for backward pass
-        self.comp_graph_fwd = None
-        self.comp_graph_bwd = None
+        self.optimizer_ = optimizer.StochasticGradientDescent(learning_rate=0.0005)
 
     def __repr__(self):
         return "LeNet1()"
@@ -138,7 +134,7 @@ class LeNet1(Module):
             cnt_correct_train = 0
             avg_loss = 0.0
             for batch in tqdm(load_batch(shuffled_train_data, batch_size), total=n_batches, desc=f"epoch={epoch+1} | avg_loss={avg_loss:.6f}"):
-                cnt_correct, loss = self._process_batch(batch)
+                cnt_correct, loss = self._process_train_batch(batch)
                 cnt_correct_train += cnt_correct
                 avg_loss += loss / n_batches
             
@@ -147,7 +143,7 @@ class LeNet1(Module):
 
             logger.info(f"train_accuracy={train_accuracy*100:.2f}% | test_accuracy={test_accuracy*100:.2f}%")
 
-    def _process_batch(self, batch):
+    def _process_train_batch(self, batch):
         """Processes a single training batch: forward pass, loss calculation, backward pass, weights update.
         
         Args:
@@ -158,7 +154,7 @@ class LeNet1(Module):
         """
         cnt_correct = 0
         total_loss = 0
-        for sample in batch.iterrows():
+        for _, sample in batch.iterrows(): # row index is omitted
             img, lbl = sample.image, sample.label
             out, loss_, loss_grad = self.forward(img, lbl)
             total_loss += loss_
@@ -204,7 +200,7 @@ class LeNet1(Module):
         )
 
         # hidden layer number 3
-        h2_flat = (h2[0][0] * h2[0][1] * h2[0][2], 1) # flatten
+        h2_flat = (h2[0][0] * h2[0][1] * h2[0][2],) # flatten
         h3 = self.fc1.forward(h2_flat)
 
         # output layer
@@ -224,7 +220,7 @@ class LeNet1(Module):
         h2 = (h2_1[0], h2_1[1], h2_1[2] + h2_2[2] + h2_3[2])
 
         # hidden layer number 3
-        h2_flat = (h2[0] * h2[1] * h2[2], 1) # flatten
+        h2_flat = (h2[0] * h2[1] * h2[2],) # flatten
         h3 = self.fc1.forward(h2_flat)
 
         # output layer
@@ -246,7 +242,7 @@ class LeNet1(Module):
         h2 = self.tanh.apply(h2)
 
         # hidden layer number 3
-        h3 = self.fc1.forward(h2.reshape(-1, 1)) # flatten
+        h3 = self.fc1.forward(h2.flatten())
         h3 = self.tanh.apply(h3)
 
         # output layer
@@ -273,7 +269,7 @@ class LeNet1(Module):
         self.h2_act = self.tanh.apply(self.h2)
 
         # hidden layer number 3
-        self.h3 = self.fc1.forward(self.h2_act.reshape(-1, 1)) # flatten
+        self.h3 = self.fc1.forward(self.h2_act.flatten())
         self.h3_act = self.tanh.apply(self.h3)
 
         # output layer
@@ -286,25 +282,26 @@ class LeNet1(Module):
         ground_truth_vec = np.zeros((self.out_act.shape[0],)) - 2
         ground_truth_vec[y] = 2.0
         
-        return (
-            self.out_act,
-            self.loss_.eval(self.out_act, ground_truth_vec),
-            self.loss_.grad(self.out_act, ground_truth_vec)    
-        )
+        loss_val, loss_grad = self.loss_.eval(self.out_act, ground_truth_vec), self.loss_.grad(self.out_act, ground_truth_vec)
+        logger.debug(f"output_activations={self.out_act.flatten()}  loss={loss_val}  loss_grad=ndarray(shape={loss_grad.shape})")
 
-    def backward(self, gradient):
+        return (self.out_act, loss_val, loss_grad)
+
+    def _backward(self, gradient):
         # `gradient` argument is the gradient of the loss w.r.t output layer activations
 
-        g_out = gradient.reshape(-1) @ np.diag(self.sigmoid.grad(self.out).reshape(-1)) # gradient of loss w.r.t output layer pre-activations
-        
+        g_out = gradient @ np.diag(self.sigmoid.grad(self.out)) # gradient of loss w.r.t output layer pre-activations
+
         g_h3_act = self.fc2.backward(g_out)
-        g_h3 = g_h3_act.reshape(-1) @ np.diag(self.tanh.grad(self.h3).reshape(-1))
+        g_h3 = g_h3_act @ np.diag(self.tanh.grad(self.h3))
 
         g_h2_act = self.fc1.backward(g_h3)
-        g_h2 = g_h2_act.reshape(-1) @ np.diag(self.tanh.grad(self.h2))
+        g_h2 = g_h2_act @ np.diag(self.tanh.grad(self.h2.flatten()))
 
-        g_h1_act = np.sum(conv_layer.backward(g_h2) for conv_layer in self.h2) # gradients of convolutional layer w.r.t an input unit are accumulated due to weight sharing
+        g_h1_act = np.sum(h2_conv_layer.backward(g_h2) for h2_conv_layer in (self.conv2_1, self.conv2_2, self.conv2_3))
         g_h1 = g_h1_act @ np.diag(self.tanh.grad(self.h1))
+
+        g_input = self.conv1.backward(g_h1)
     
     def update(self):
         ...
@@ -312,7 +309,5 @@ class LeNet1(Module):
     def fan_in(self):
         raise NotImplementedError
     
-    def output_shape_from_input(self, x):
+    def output_shape_from_raw_input(self, x):
         raise NotImplementedError
-
-np.tra

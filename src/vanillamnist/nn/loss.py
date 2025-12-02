@@ -1,5 +1,6 @@
 import numpy as np
 from abc import ABC, abstractmethod
+from loguru import logger
 
 class Loss(ABC):
     @abstractmethod
@@ -24,5 +25,6 @@ class MeanSquaredError(Loss):
         return np.mean((prediction - grount_truth) ** 2)
 
     def grad(self, prediction, ground_truth):
+        logger.debug(f"prediction.shape={prediction.shape}  ground_truth.shape={ground_truth.shape}")
         return 2 * (prediction - ground_truth) / prediction.shape[0]
 
