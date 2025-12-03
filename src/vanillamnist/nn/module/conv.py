@@ -65,11 +65,14 @@ class Conv(Module):
         logger.debug(f"out_shape={out.shape}")
         for channel_out in range(out.shape[2]):
             for channel_in_counter, channel_in_index in enumerate(self.input_indices):
+                kernel = self.weights[:, :, channel_in_counter, channel_out]
                 # slide the kernel over the input
-                for i in range(0, out.shape[0], self.stride):
-                    for j in range(0, out.shape[1], self.stride):
-                        # 2D cross-correlation
-                        out[i, j, channel_out] = (x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] @ self.weights[:, :, channel_in_counter, channel_out]).sum() + self.bias[channel_out]
+                for i in range(0, x.shape[0] - self.kernel_height + 1, self.stride):
+                    for j in range(0, x.shape[1] - self.kernel_width + 1, self.stride):
+                        # accumulation: 2D cross-correlation between input patch and kernel
+                        out[i//self.stride, j//self.stride, channel_out] += (x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] * kernel).sum()
+            out[:, :, channel_out] += self.bias[channel_out]
+                
         return out
 
     def _forward_inference(self, x, y=None):      

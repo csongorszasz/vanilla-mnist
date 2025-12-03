@@ -72,3 +72,84 @@ class TestConv:
         out_shape, num_params = conv.forward(input_shape)
 
         assert out_shape == (7, 7, 1) # (8-3+1 + 2*4) / 2 = 14 / 2 = 7
+
+    @pytest.fixture
+    def tensor_2x2_frame_1_channel(self):
+        channel_in = np.array([[0.0, 1.0],
+                               [2.0, 3.0]]) # 2x2
+        return channel_in[:, :, np.newaxis]  # 2x2x1
+
+    @pytest.fixture
+    def tensor_2x2_frame_2_channel(self):
+        channel_in_1 = np.array([[0.0, 1.0],
+                                 [2.0, 3.0]]) # 2x2
+        channel_in_2 = np.array([[1.0, 2.0],
+                                 [3.0, 4.0]]) # 2x2
+        return np.stack([channel_in_1, channel_in_2], axis=-1) # 2x2x2
+
+    @pytest.fixture
+    def tensor_3x3_frame_1_channel(self):
+        channel_in = np.array([[0.0, 1.0, 2.0],
+                               [3.0, 4.0, 5.0],
+                               [6.0, 7.0, 8.0]]) # 3x3
+        return channel_in[:, :, np.newaxis]  # 3x3x1
+    
+    @pytest.fixture
+    def tensor_3x3_frame_2_channel(self):
+        channel_in_1 = np.array([[0.0, 1.0, 2.0], 
+                                 [3.0, 4.0, 5.0],
+                                 [6.0, 7.0, 8.0]]) # 3x3
+        channel_in_2 = np.array([[1.0, 2.0, 3.0],
+                                 [4.0, 5.0, 6.0],
+                                 [7.0, 8.0, 9.0]]) # 3x3
+        return np.stack([channel_in_1, channel_in_2], axis=-1) # 3x3x2
+
+    def test_compute_output_single_input_single_output_channel(self, tensor_3x3_frame_1_channel, tensor_2x2_frame_1_channel):
+        input_data = tensor_3x3_frame_1_channel
+        
+        conv = Conv(kernel_width=2, kernel_height=2, input_channels=1, output_channels=1, padding=0, stride=1)
+        conv.weights = tensor_2x2_frame_1_channel
+        conv.weights = conv.weights[:, :, :, np.newaxis] # 2x2x2x1 (1 output channel)
+        conv.bias = np.array([0])
+
+        output = conv._compute_output(input_data)
+
+        expected_output = np.array([[ 19.,  25.],
+                                    [ 37.,  43.]])
+        expected_output = expected_output[:, :, np.newaxis]  # 2x2x1
+        
+        assert output.shape == expected_output.shape
+        assert np.allclose(output, expected_output)
+        
+    def test_compute_output_multi_input_single_output_channel(self, tensor_3x3_frame_2_channel, tensor_2x2_frame_2_channel):
+        input_data = tensor_3x3_frame_2_channel
+        
+        conv = Conv(kernel_width=2, kernel_height=2, input_channels=2, output_channels=1, padding=0, stride=1)
+        conv.weights = tensor_2x2_frame_2_channel
+        conv.weights = conv.weights[:, :, :, np.newaxis] # 2x2x2x1 (1 output channel)
+        conv.bias = np.array([0])
+
+        output = conv._compute_output(input_data)
+
+        expected_output = np.array([[ 56.,  72.],
+                                    [104., 120.]])
+        expected_output = expected_output[:, :, np.newaxis]  # 2x2x1
+        
+        assert output.shape == expected_output.shape
+        assert np.allclose(output, expected_output)
+
+    def test_compute_output_single_input_multi_output_channel(self, tensor_3x3_frame_2_channel, tensor_2x2_frame_2_channel):
+        input_data = tensor_3x3_frame_2_channel
+        
+        conv = Conv(kernel_width=2, kernel_height=2, input_channels=2, output_channels=2, padding=0, stride=1)
+        conv.weights = np.stack([tensor_2x2_frame_2_channel, tensor_2x2_frame_2_channel], axis=-1) # 2x2x2x2 (2 output channels)
+        conv.bias = np.array([0, 0])
+
+        output = conv._compute_output(input_data)
+
+        expected_output = np.array([[ 56.,  72.],
+                                    [104., 120.]])
+        expected_output = np.stack([expected_output, expected_output], axis=-1)  # 2x2x2
+        
+        assert output.shape == expected_output.shape
+        assert np.allclose(output, expected_output)
