@@ -45,7 +45,7 @@ class FC(Module):
         return grad_in
 
     def update(self):
-        logger.info("simulated parameter update")
+        logger.debug("simulated parameter update")
     
     def fan_in(self):
         return self.input_dim

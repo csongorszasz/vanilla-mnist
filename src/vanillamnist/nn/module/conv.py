@@ -84,20 +84,21 @@ class Conv(Module):
         return self._compute_output(self.x)
 
     def _backward(self, gradient):
-        grad_in = np.zeros(self.x.shape) # gradient w.r.t the input
+        grad_in = np.zeros(self.x.shape) # gradient of loss w.r.t the input
+        self.grad_weights = np.zeros_like(self.weights)
+        self.grad_bias = np.zeros_like(self.bias)
         for channel_out in range(self.output_channels):
             for channel_in_counter, channel_in_index in enumerate(self.input_indices):
-                # compute the gradient w.r.t to every input neuron
-                #   slide the kernel with stride=1
                 for i in range(0, self.x.shape[0] - self.kernel_height + 1, self.stride):
                     for j in range(0, self.x.shape[1] - self.kernel_width + 1, self.stride):
-                        grad_in_patch = gradient[i, j, channel_out] @ self.weights[:, :, channel_in_counter, channel_out]
-                        ...
+                        grad_in[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] += gradient[i//self.stride, j//self.stride, channel_out] * self.weights[:, :, channel_in_counter, channel_out]
+                        self.grad_weights[:, :, channel_in_counter, channel_out] += gradient[i//self.stride, j//self.stride, channel_out] * self.x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index]
+            self.grad_bias[channel_out] += gradient[:, :, channel_out].sum()                
+        logger.debug(f"grad_in.shape={grad_in.shape}, grad_weights.shape={self.grad_weights.shape}, grad_bias.shape={self.grad_bias.shape}")
+        return self.without_padding(grad_in)
                         
-        # gradients of convolutional layer w.r.t an input unit are accumulated due to weight sharing
-
     def update(self):
-        logger.info("simulated parameter update")
+        logger.debug("simulated parameter update")
     
     def fan_in(self):
         return self.kernel_width * self.kernel_height * self.input_channels
@@ -117,3 +118,15 @@ class Conv(Module):
             (input_shape[0] - self.kernel_width + 1) // self.stride, 
             self.output_channels
         )
+    
+    def shape_without_padding(self, x):
+        return (
+            x.shape[0] - 2*self.padding,
+            x.shape[1] - 2*self.padding,
+            x.shape[2]
+        )
+
+    def without_padding(self, x):
+        if self.padding > 0:
+            return x[self.padding:-self.padding, self.padding:-self.padding, :]
+        return x

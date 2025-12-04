@@ -112,6 +112,7 @@ class LeNet1(Module):
         if not self.weights_initialized:
             raise RuntimeError("weights not initialized; call init_weights() before inference")
         NetworkStateManager.set(State.INFERENCE)
+
         return self.forward(x)
 
     def train(self, train_data, test_data, n_epochs, batch_size):
@@ -133,13 +134,15 @@ class LeNet1(Module):
             shuffled_train_data = train_data.sample(frac=1).reset_index(drop=True)
             cnt_correct_train = 0
             avg_loss = 0.0
-            for batch in tqdm(load_batch(shuffled_train_data, batch_size), total=n_batches, desc=f"epoch={epoch+1} | avg_loss={avg_loss:.6f}"):
+            pbar = tqdm(load_batch(shuffled_train_data, batch_size), total=n_batches, desc=f"epoch={epoch+1}")
+            for batch in pbar:
                 cnt_correct, loss = self._process_train_batch(batch)
                 cnt_correct_train += cnt_correct
-                avg_loss += loss / n_batches
+                avg_loss = (avg_loss + loss) / 2
+                pbar.set_postfix(avg_loss=f"{avg_loss:.6f}")
             
             train_accuracy = cnt_correct_train / len(train_data)
-            test_accuracy = self._accuracy(test_data)
+            test_accuracy = self._accuracy(test_data, batch_size)
 
             logger.info(f"train_accuracy={train_accuracy*100:.2f}% | test_accuracy={test_accuracy*100:.2f}%")
 
@@ -163,25 +166,40 @@ class LeNet1(Module):
             self.backward(loss_grad)
             self.update()
         return cnt_correct, np.mean(total_loss)
+    
+    def _process_test_batch(self, batch):
+        """Processes a single testing batch: forward pass and accuracy calculation.
+        
+        Args:
+            batch (pd.DataFrame): testing samples
 
-    def _accuracy(self, test_data):
+        Returns:
+            int: number of correct predictions in the batch
+        """
+        cnt_correct = 0
+        for _, sample in batch.iterrows(): # row index is omitted
+            img, lbl = sample.image, sample.label
+            out = self.forward(img)
+            predicted_label = np.argmax(out)
+            cnt_correct += (predicted_label == lbl)
+        return cnt_correct
+
+    def _accuracy(self, test_data, batch_size):
         """Calculates network inference accuracy on a given test dataset.
         
         Args:
             test_data (pd.DataFrame): testing dataset
+            batch_size (int): size of each testing batch
 
         Returns:
             float: value in [0,1]
         """
         prev_state = NetworkStateManager.get()
-        cnt_correct = 0
         NetworkStateManager.set(State.INFERENCE)
-        for _, sample in test_data.iterrows():
-            img, lbl = sample.image, sample.label
-            out = self.forward(img)
-            predicted_label = np.argmax(out)
-            cnt_correct += (predicted_label == lbl)
-        accuracy = cnt_correct / len(test_data)
+        accuracy = 0.0
+        n_batches = len(test_data) // batch_size
+        for batch in load_batch(test_data, batch_size=1):
+            accuracy += self._process_test_batch(batch) / n_batches
         NetworkStateManager.set(prev_state)
         return accuracy
 
@@ -298,13 +316,22 @@ class LeNet1(Module):
         g_h2_act = self.fc1.backward(g_h3)
         g_h2 = g_h2_act @ np.diag(self.tanh.grad(self.h2.flatten()))
 
-        g_h1_act = np.sum(h2_conv_layer.backward(g_h2) for h2_conv_layer in (self.conv2_1, self.conv2_2, self.conv2_3))
-        g_h1 = g_h1_act @ np.diag(self.tanh.grad(self.h1))
+        g_h2 = g_h2.reshape(self.h2.shape)  # reshape to feature map dimensions
+        g_h1_act = np.zeros_like(self.h1_act)
+        for layer in (self.conv2_1, self.conv2_2, self.conv2_3):
+            g_h1_act += layer.backward(g_h2)
+        g_h1 = g_h1_act * self.tanh.grad(self.h1.flatten()).reshape(self.h1_act.shape)
 
         g_input = self.conv1.backward(g_h1)
+        logger.debug(f"g_input.shape={g_input.shape}")
     
     def update(self):
-        ...
+        self.conv1.update()
+        self.conv2_1.update()
+        self.conv2_2.update()
+        self.conv2_3.update()
+        self.fc1.update()
+        self.fc2.update()
 
     def fan_in(self):
         raise NotImplementedError

@@ -84,8 +84,8 @@ def train():
     net.train(
         train_data,
         test_data,
-        1,
-        1
+        n_epochs=1,
+        batch_size=1
     )
 
 def _preprocess():
