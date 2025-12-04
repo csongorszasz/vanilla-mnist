@@ -44,8 +44,9 @@ class FC(Module):
         logger.debug(f"grad_in.shape={grad_in.shape}, grad_weights.shape={self.grad_weights.shape}, grad_bias.shape={self.grad_bias.shape}")
         return grad_in
 
-    def update(self):
-        logger.debug("simulated parameter update")
+    def update(self, optimizer_):
+        self.weights = optimizer_.update(self.weights, self.grad_weights)
+        self.bias = optimizer_.update(self.bias, self.grad_bias)
     
     def fan_in(self):
         return self.input_dim

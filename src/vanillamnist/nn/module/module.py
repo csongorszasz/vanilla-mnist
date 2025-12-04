@@ -127,8 +127,12 @@ class Module(ABC):
         pass
 
     @abstractmethod
-    def update(self):
-        """Updates the weights and biases using the computed gradients."""
+    def update(self, optimizer_):
+        """Updates the weights and biases using the computed gradients.
+        
+        Args:
+            optimizer_ (Optimizer): Optimizer instance to use for the parameter updating strategy.
+        """
         pass
 
     @abstractmethod

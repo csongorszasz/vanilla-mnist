@@ -164,7 +164,7 @@ class LeNet1(Module):
             predicted_label = np.argmax(out)
             cnt_correct += (predicted_label == lbl)
             self.backward(loss_grad)
-            self.update()
+            self.update(self.optimizer_)
         return cnt_correct, np.mean(total_loss)
     
     def _process_test_batch(self, batch):
@@ -325,13 +325,13 @@ class LeNet1(Module):
         g_input = self.conv1.backward(g_h1)
         logger.debug(f"g_input.shape={g_input.shape}")
     
-    def update(self):
-        self.conv1.update()
-        self.conv2_1.update()
-        self.conv2_2.update()
-        self.conv2_3.update()
-        self.fc1.update()
-        self.fc2.update()
+    def update(self, optimizer_):
+        self.conv1.update(optimizer_)
+        self.conv2_1.update(optimizer_)
+        self.conv2_2.update(optimizer_)
+        self.conv2_3.update(optimizer_)
+        self.fc1.update(optimizer_)
+        self.fc2.update(optimizer_)
 
     def fan_in(self):
         raise NotImplementedError
