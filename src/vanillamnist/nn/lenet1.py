@@ -154,12 +154,13 @@ class LeNet1(Module):
         for epoch in range(total_epochs - n_epochs, total_epochs):
             shuffled_train_data = train_data.sample(frac=1).reset_index(drop=True)
             cnt_correct_train = 0
-            avg_loss = 0.0
+            total_loss = 0.0
             pbar = tqdm(load_batch(shuffled_train_data, batch_size), total=n_batches, desc=f"epoch={epoch+1}")
-            for batch in pbar:
+            for batch_nr, batch in enumerate(pbar, 1):
                 cnt_correct, loss = self._process_train_batch(batch)
                 cnt_correct_train += cnt_correct
-                avg_loss = (avg_loss + loss) / 2
+                total_loss += loss
+                avg_loss = total_loss / batch_nr
                 pbar.set_postfix(avg_loss=f"{avg_loss:.6f}")
             
             train_accuracy = cnt_correct_train / len(train_data)
@@ -193,7 +194,7 @@ class LeNet1(Module):
             cnt_correct += (predicted_label == lbl)
             self.backward(loss_grad)
             self.update(self.optimizer_)
-        return cnt_correct, np.mean(total_loss)
+        return cnt_correct, total_loss / len(batch)
     
     def _process_test_batch(self, batch):
         """Processes a single testing batch: forward pass and accuracy calculation.
@@ -225,9 +226,9 @@ class LeNet1(Module):
         prev_state = NetworkStateManager.get()
         NetworkStateManager.set(State.INFERENCE)
         accuracy = 0.0
-        n_batches = len(test_data) // batch_size
         for batch in load_batch(test_data, batch_size=1):
-            accuracy += self._process_test_batch(batch) / n_batches
+            cnt_correct = self._process_test_batch(batch)
+            accuracy += cnt_correct / len(test_data)
         NetworkStateManager.set(prev_state)
         return accuracy
 
