@@ -5,11 +5,13 @@ from .activation import *
 from PIL import Image
 from .module.module import Module
 from loguru import logger
-from vanillamnist import NetworkStateManager, State
+from vanillamnist import NetworkStateManager, State, MODELS_DIR
 import pandas as pd
 from tqdm import tqdm
 from ..dataset import load_batch
 from . import loss, optimizer
+import pickle
+from datetime import datetime
 
 class LeNet1(Module):
     """LeNet-1 convolutional neural network architecture.
@@ -24,7 +26,11 @@ class LeNet1(Module):
 
     INPUT_SHAPE = (16, 16, 1)
 
-    def __init__(self, weights_path=None):
+    def __init__(self, weights_path=None, model_path=None):
+        if model_path:
+            self.load_pickle(model_path)
+            return
+
         super().__init__()
 
         self.weights_path = weights_path
@@ -50,6 +56,16 @@ class LeNet1(Module):
 
         self.loss_ = loss.MeanSquaredError()
         self.optimizer_ = optimizer.StochasticGradientDescent(learning_rate=0.0005)
+
+        # versioning metadata
+        self.metadata = {
+            "epochs": 0,
+            "batchSize": 0,
+            "learningRate": 0.,
+            "trainAccuracy": 0.,
+            "testAccuracy": 0.,
+            "avgLoss": 0.
+        }
 
     def __repr__(self):
         return "LeNet1()"
@@ -101,7 +117,7 @@ class LeNet1(Module):
         NetworkStateManager.set(State.INIT)
         if path:
             logger.info(f"loading weights from: {path}")
-            ...
+            raise NotImplementedError
         else:
             logger.info(f"initializing weights randomly")
             self.forward(self.INPUT_SHAPE)
@@ -129,8 +145,13 @@ class LeNet1(Module):
         NetworkStateManager.set(State.TRAIN)
         logger.info(f"launching training [n_epochs={n_epochs}, loss={self.loss_}], batch_size={batch_size}]")
         
+        total_epochs = self.metadata["epochs"] + n_epochs
+        if self.metadata["epochs"] > 0:
+            state_str = " | ".join(f"{key}={value}" for key, value in self.metadata.items())
+            logger.info(f"continuing training from previous state: {state_str}")
+
         n_batches = len(train_data) // batch_size
-        for epoch in range(n_epochs):
+        for epoch in range(total_epochs - n_epochs, total_epochs):
             shuffled_train_data = train_data.sample(frac=1).reset_index(drop=True)
             cnt_correct_train = 0
             avg_loss = 0.0
@@ -145,6 +166,13 @@ class LeNet1(Module):
             test_accuracy = self._accuracy(test_data, batch_size)
 
             logger.info(f"train_accuracy={train_accuracy*100:.2f}% | test_accuracy={test_accuracy*100:.2f}%")
+
+        self.metadata["epochs"] += n_epochs
+        self.metadata["batchSize"] = batch_size
+        self.metadata["learningRate"] = self.optimizer_.learning_rate
+        self.metadata["trainAccuracy"] = train_accuracy
+        self.metadata["testAccuracy"] = test_accuracy
+        self.metadata["avgLoss"] = avg_loss
 
     def _process_train_batch(self, batch):
         """Processes a single training batch: forward pass, loss calculation, backward pass, weights update.
@@ -338,3 +366,26 @@ class LeNet1(Module):
     
     def output_shape_from_raw_input(self, x):
         raise NotImplementedError
+    
+    def save_pickle(self):
+        """Dumps the model to a pickle file in the predefined 'models' directory."""
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        metadata_str_list = []
+        for key, value in self.metadata.items():
+            if isinstance(value, float):
+                value_str = f"{value:.6f}"
+            else:
+                value_str = str(value)
+            metadata_str_list.append(f"{key}{value_str}")
+        metadata_str = "_".join(metadata_str_list)
+        model_name = f"lenet1_{timestamp}_{metadata_str}.pkl"
+        path = MODELS_DIR / model_name
+        with open(path, 'wb') as f:
+            pickle.dump(self, f)
+        logger.info(f"model saved to: {path}")
+
+    def load_pickle(self, path):
+        with open(path, 'rb') as f:
+            obj = pickle.load(f)
+        self.__dict__.update(obj.__dict__)
+        logger.info(f"loaded model from: {path}")

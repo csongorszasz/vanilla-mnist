@@ -21,6 +21,7 @@ states:
 
 from enum import Enum
 from loguru import logger
+from pathlib import Path
 
 class State(Enum):
     COUNT = 0
@@ -39,3 +40,8 @@ class NetworkStateManager:
     @classmethod
     def get(cls) -> int:
         return cls._state
+
+# saved models
+MODELS_DIR = Path("models")
+if not MODELS_DIR.exists():
+    MODELS_DIR.mkdir(parents=True, exist_ok=True)

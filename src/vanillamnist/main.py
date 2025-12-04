@@ -9,6 +9,8 @@ from . import dataset
 from loguru import logger
 import sys
 from tqdm import tqdm
+from vanillamnist.nn.optimizer import StochasticGradientDescent
+from vanillamnist import MODELS_DIR
 
 # Set log level
 logger.remove()
@@ -70,23 +72,33 @@ def test_inference():
     click.echo(f"Loss ({net.loss_}): {loss:.6f}")
 
 @main.command()
-def train():
+@click.option("--model_path", type=click.Path(), help="Path to load a model from.", default=None)
+@click.option("--n-epochs", type=int, required=True)
+@click.option("--batch-size", type=int, required=True)
+@click.option("--optimizer", type=click.Choice(["sgd"]), default="sgd")
+@click.option("--learning-rate", type=float, required=True)
+def train(model_path, n_epochs, batch_size, optimizer, learning_rate):
     if not all(path.exists() for path in dataset.splits_preprocessed.values()):
         _preprocess()
     train_data = dataset.load_dataset(dataset.splits_preprocessed["train"])
     test_data = dataset.load_dataset(dataset.splits_preprocessed["test"])
 
-    # instantiate network
-    net = LeNet1()
-    net.init_weights() # start from random weights
+    net = LeNet1(model_path=model_path)
+    if not model_path:
+        net.init_weights() # random weights
+        optimizers = {
+            "sgd": StochasticGradientDescent(learning_rate)
+        }
+        net.optimizer_ = optimizers[optimizer]
     
     # start the training loop
     net.train(
-        train_data,
-        test_data,
-        n_epochs=1,
-        batch_size=1
+        train_data[:100],
+        test_data[:100],
+        n_epochs=n_epochs,
+        batch_size=batch_size
     )
+    net.save_pickle()
 
 def _preprocess():
     """Preprocesses all data splits and saves them for later use."""
