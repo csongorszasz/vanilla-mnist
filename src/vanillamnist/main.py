@@ -93,8 +93,8 @@ def train(model_path, n_epochs, batch_size, optimizer, learning_rate):
     
     # start the training loop
     net.train(
-        train_data[:100],
-        test_data[:100],
+        train_data,
+        test_data,
         n_epochs=n_epochs,
         batch_size=batch_size
     )

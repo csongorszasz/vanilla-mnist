@@ -52,7 +52,6 @@ class LeNet1(Module):
         
         # activation functions
         self.tanh = TanH(A=1.7159, S=2/3)
-        self.sigmoid = Sigmoid()
 
         self.loss_ = loss.MeanSquaredError()
         self.optimizer_ = optimizer.StochasticGradientDescent(learning_rate=0.0005)
@@ -128,7 +127,6 @@ class LeNet1(Module):
         if not self.weights_initialized:
             raise RuntimeError("weights not initialized; call init_weights() before inference")
         NetworkStateManager.set(State.INFERENCE)
-
         return self.forward(x)
 
     def train(self, train_data, test_data, n_epochs, batch_size):
@@ -272,6 +270,7 @@ class LeNet1(Module):
 
         # output layer
         _ = self.fc2.forward(h3)
+        self.fc2.bias = -np.ones((self.fc2.output_dim,))  # have a bias towards -1, since all except one neuron in the target layer will equal to -1
 
     def _forward_inference(self, x, y=None):
         if x.shape != LeNet1.INPUT_SHAPE:
@@ -294,7 +293,7 @@ class LeNet1(Module):
 
         # output layer
         out = self.fc2.forward(h3)
-        out = self.sigmoid.apply(out)
+        out = self.tanh.apply(out)
 
         return out
 
@@ -321,13 +320,12 @@ class LeNet1(Module):
 
         # output layer
         self.out = self.fc2.forward(self.h3_act)
-        self.out_act = self.sigmoid.apply(self.out)
+        self.out_act = self.tanh.apply(self.out)
 
-        # define target output values as a one-hot vector
-        #   stay within the quasilinear range of the sigmoid: x=[-2,2]
-        #       incorrect_class=-2 | correct_class=2
-        ground_truth_vec = np.zeros((self.out_act.shape[0],)) - 2
-        ground_truth_vec[y] = 2.0
+        # define target output values with bipolar encoding: correct class = 1 | all other classes = -1
+        #   stay within the quasilinear range of the sigmoid: x=[-1,1]
+        ground_truth_vec = -np.ones((self.out_act.shape[0],))
+        ground_truth_vec[y] = 1.0
         
         loss_val, loss_grad = self.loss_.eval(self.out_act, ground_truth_vec), self.loss_.grad(self.out_act, ground_truth_vec)
         logger.debug(f"output_activations={self.out_act.flatten()}  loss={loss_val}  loss_grad=ndarray(shape={loss_grad.shape})")
@@ -337,7 +335,7 @@ class LeNet1(Module):
     def _backward(self, gradient):
         # `gradient` argument is the gradient of the loss w.r.t output layer activations
 
-        g_out = gradient @ np.diag(self.sigmoid.grad(self.out)) # gradient of loss w.r.t output layer pre-activations
+        g_out = gradient @ np.diag(self.tanh.grad(self.out)) # gradient of loss w.r.t output layer pre-activations
 
         g_h3_act = self.fc2.backward(g_out)
         g_h3 = g_h3_act @ np.diag(self.tanh.grad(self.h3))
