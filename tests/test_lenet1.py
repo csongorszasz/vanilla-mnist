@@ -123,8 +123,8 @@ class TestLenet1ForwardBackward:
             data.append({"image": img, "label": label})
         return pd.DataFrame(data)
     
-    # @pytest.mark.parametrize("batch_size", [1, 5, 10])
-    @pytest.mark.parametrize("batch_size", [1])
+    @pytest.mark.parametrize("batch_size", [1, 5, 10])
+    # @pytest.mark.parametrize("batch_size", [1])
     def test_process_train_batch(self, new_model, random_train_data_dataframe, batch_size):
         new_model.init_weights()
 

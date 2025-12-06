@@ -5,6 +5,10 @@ from vanillamnist.nn.module.conv import Conv
 from vanillamnist import NetworkStateManager, State
 
 class TestFC:
+    @pytest.fixture
+    def input_3(self):
+        return np.array([1.0, 2.0, 3.0])  # shape (3,)
+
     def test_count_parameters_single_layer(self):
         NetworkStateManager.set(State.COUNT)
         input_shape = (8, 1)
@@ -24,6 +28,43 @@ class TestFC:
         out_shape2, num_params2 = fc2.forward(out_shape1)
 
         assert num_params1 + num_params2 == 56 # 8*4+4 + 4*4+4 = 56
+
+    def test_forward(self, input_3):
+        """
+        W*X = [0.1*1.0+0.2*2.0+0.3*3.0, 0.4*1.0+0.5*2.0+0.6*3.0] = [0.1+0.4+0.9, 0.4+1+1.8] = [1.4, 3.2]
+        W*X+b = [1.4, 3.2] + [0.1, 0.2] = [1.5, 3.4]
+        """
+        NetworkStateManager.set(State.TRAIN)
+        fc = FC(3, 2)
+        fc.weights = np.array([[0.1, 0.2, 0.3],
+                               [0.4, 0.5, 0.6]])
+        fc.bias = np.array([0.1, 0.2])
+
+        out = fc.forward(input_3)
+
+        assert np.allclose(out, np.array([1.5, 3.4]))
+
+    def test_backward(self, input_3):
+        NetworkStateManager.set(State.TRAIN)
+        fc = FC(3, 2)
+        fc.weights = np.array([[0.1, 0.2, 0.3],
+                               [0.4, 0.5, 0.6]])
+        fc.bias = np.array([0.1, 0.2])
+
+        # Perform forward pass to store input
+        fc.forward(input_3)
+
+        gradient = np.array([0.1, 0.2])
+        grad_in = fc.backward(gradient)
+
+        expected_grad_in = np.array([0.09, 0.12, 0.15])
+        expected_grad_weights = np.array([[0.1, 0.2],
+                                          [0.2, 0.4],
+                                          [0.3, 0.6]])
+        expected_grad_bias = np.array([0.1, 0.2])
+        assert np.allclose(grad_in, expected_grad_in)
+        assert np.allclose(fc.grad_weights, expected_grad_weights)
+        assert np.allclose(fc.grad_bias, expected_grad_bias)
 
 class TestConv:
     def test_count_parameters_single_layer(self):
@@ -153,3 +194,54 @@ class TestConv:
         
         assert output.shape == expected_output.shape
         assert np.allclose(output, expected_output)
+
+    def test_backward_shapes(self, tensor_3x3_frame_2_channel, tensor_2x2_frame_2_channel):
+        NetworkStateManager.set(State.TRAIN)
+        input_data = tensor_3x3_frame_2_channel
+        
+        conv = Conv(kernel_width=2, kernel_height=2, input_channels=2, output_channels=2, padding=0, stride=1)
+        conv.weights = np.stack([tensor_2x2_frame_2_channel, tensor_2x2_frame_2_channel], axis=-1) # 2x2x2x2 (2 output channels)
+        conv.bias = np.array([0, 0])
+
+        # Perform forward pass to store input
+        conv.forward(input_data)
+
+        gradient = np.random.rand(2, 2, 2)  # shape should match output shape
+        grad_in = conv.backward(gradient)
+
+        assert grad_in.shape == input_data.shape
+        assert conv.grad_weights.shape == conv.weights.shape
+        assert conv.grad_bias.shape == conv.bias.shape
+
+    def test_backward_values(self, tensor_3x3_frame_1_channel, tensor_2x2_frame_1_channel):
+        NetworkStateManager.set(State.TRAIN)
+        input_data = tensor_3x3_frame_1_channel
+        
+        conv = Conv(kernel_width=2, kernel_height=2, input_channels=1, output_channels=1, padding=0, stride=1)
+        conv.weights = tensor_2x2_frame_1_channel
+        conv.weights = conv.weights[:, :, :, np.newaxis] # 2x2x1x1 (1 output channel)
+        conv.bias = np.array([0])
+
+        # Perform forward pass to store input
+        conv.forward(input_data)
+
+        gradient = np.array([[[1.0, 2.0],
+                              [3.0, 4.0]]])  # shape should match output shape
+        gradient = gradient[:, :, :, np.newaxis]  # 2x2x1
+
+        grad_in = conv.backward(gradient)
+
+        expected_grad_in = np.array([[1.0, 2.4, 1.8],
+                                     [4.2, 8.0, 5.4],
+                                     [3.0, 5.6, 3.6]])
+        expected_grad_in = expected_grad_in[:, :, np.newaxis]  # 3x3x1
+
+        expected_grad_weights = np.array([[[10.0]], 
+                                          [[22.0]]])
+        expected_grad_weights = expected_grad_weights[:, :, :, np.newaxis]  # 2x2x1x1
+
+        expected_grad_bias = np.array([10.0])
+
+        assert np.allclose(grad_in, expected_grad_in)
+        assert np.allclose(conv.grad_weights, expected_grad_weights)
+        assert np.allclose(conv.grad_bias, expected_grad_bias)
