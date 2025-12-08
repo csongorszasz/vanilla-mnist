@@ -225,22 +225,20 @@ class TestConv:
         # Perform forward pass to store input
         conv.forward(input_data)
 
-        gradient = np.array([[[1.0, 2.0],
-                              [3.0, 4.0]]])  # shape should match output shape
-        gradient = gradient[:, :, :, np.newaxis]  # 2x2x1
+        gradient = np.array([[1.0, 2.0],
+                             [3.0, 4.0]])
+        gradient = gradient[:, :, np.newaxis]  # 2x2x1
 
         grad_in = conv.backward(gradient)
 
-        expected_grad_in = np.array([[1.0, 2.4, 1.8],
-                                     [4.2, 8.0, 5.4],
-                                     [3.0, 5.6, 3.6]])
+        expected_grad_in = np.array([[0.0, 1.0, 2.0],
+                                     [2.0, 10.0, 10.0],
+                                     [6.0, 17.0, 12.0]])
         expected_grad_in = expected_grad_in[:, :, np.newaxis]  # 3x3x1
-
-        expected_grad_weights = np.array([[[10.0]], 
-                                          [[22.0]]])
-        expected_grad_weights = expected_grad_weights[:, :, :, np.newaxis]  # 2x2x1x1
-
-        expected_grad_bias = np.array([10.0])
+        expected_grad_weights = np.array([[27.0, 37.0],
+                                          [57.0, 67.0]])
+        expected_grad_weights = expected_grad_weights[:, :, np.newaxis, np.newaxis]
+        expected_grad_bias = np.array([10.0])  # sum of all gradients
 
         assert np.allclose(grad_in, expected_grad_in)
         assert np.allclose(conv.grad_weights, expected_grad_weights)
