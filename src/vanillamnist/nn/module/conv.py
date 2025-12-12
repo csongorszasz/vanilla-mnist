@@ -47,7 +47,7 @@ class Conv(Module):
     def _forward_init(self, x, y=None):
         a = -2.4 / self.fan_in()
         b = 2.4 / self.fan_in()
-        sample = np.random.random_sample((self.kernel_width, self.kernel_height, self.input_channels, self.output_channels))
+        sample = np.random.random_sample((self.kernel_width, self.kernel_height, self.output_channels))
         self.weights = a + sample * (b-a)
         self.bias = np.zeros((self.output_channels,))
         logger.debug(f"weights_shape={self.weights.shape}, bias_shape={self.bias.shape}")
@@ -65,7 +65,7 @@ class Conv(Module):
         logger.debug(f"out_shape={out.shape}")
         for channel_out in range(out.shape[2]):
             for channel_in_counter, channel_in_index in enumerate(self.input_indices):
-                kernel = self.weights[:, :, channel_in_counter, channel_out]
+                kernel = self.weights[:, :, channel_out]
                 # slide the kernel over the input
                 for i in range(0, x.shape[0] - self.kernel_height + 1, self.stride):
                     for j in range(0, x.shape[1] - self.kernel_width + 1, self.stride):
@@ -91,8 +91,8 @@ class Conv(Module):
             for channel_in_counter, channel_in_index in enumerate(self.input_indices):
                 for i in range(0, self.x.shape[0] - self.kernel_height + 1, self.stride):
                     for j in range(0, self.x.shape[1] - self.kernel_width + 1, self.stride):
-                        grad_in[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] += gradient[i//self.stride, j//self.stride, channel_out] * self.weights[:, :, channel_in_counter, channel_out]
-                        self.grad_weights[:, :, channel_in_counter, channel_out] += gradient[i//self.stride, j//self.stride, channel_out] * self.x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index]
+                        grad_in[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] += gradient[i//self.stride, j//self.stride, channel_out] * self.weights[:, :, channel_out]
+                        self.grad_weights[:, :, channel_out] += gradient[i//self.stride, j//self.stride, channel_out] * self.x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index]
             self.grad_bias[channel_out] += gradient[:, :, channel_out].sum()                
         logger.debug(f"grad_in.shape={grad_in.shape}, grad_weights.shape={self.grad_weights.shape}, grad_bias.shape={self.grad_bias.shape}")
         return self.without_padding(grad_in)
