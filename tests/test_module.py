@@ -124,8 +124,7 @@ class TestConv:
     def tensor_2x2_frame_2_channel(self):
         channel_in_1 = np.array([[0.0, 1.0],
                                  [2.0, 3.0]]) # 2x2
-        channel_in_2 = np.array([[1.0, 2.0],
-                                 [3.0, 4.0]]) # 2x2
+        channel_in_2 = channel_in_1
         return np.stack([channel_in_1, channel_in_2], axis=-1) # 2x2x2
 
     @pytest.fixture
@@ -150,7 +149,6 @@ class TestConv:
         
         conv = Conv(kernel_width=2, kernel_height=2, input_channels=1, output_channels=1, padding=0, stride=1)
         conv.weights = tensor_2x2_frame_1_channel
-        conv.weights = conv.weights[:, :, :, np.newaxis] # 2x2x2x1 (1 output channel)
         conv.bias = np.array([0])
 
         output = conv._compute_output(input_data)
@@ -162,35 +160,34 @@ class TestConv:
         assert output.shape == expected_output.shape
         assert np.allclose(output, expected_output)
         
-    def test_compute_output_multi_input_single_output_channel(self, tensor_3x3_frame_2_channel, tensor_2x2_frame_2_channel):
+    def test_compute_output_multi_input_single_output_channel(self, tensor_3x3_frame_2_channel, tensor_2x2_frame_1_channel):
         input_data = tensor_3x3_frame_2_channel
         
         conv = Conv(kernel_width=2, kernel_height=2, input_channels=2, output_channels=1, padding=0, stride=1)
-        conv.weights = tensor_2x2_frame_2_channel
-        conv.weights = conv.weights[:, :, :, np.newaxis] # 2x2x2x1 (1 output channel)
+        conv.weights = tensor_2x2_frame_1_channel
         conv.bias = np.array([0])
 
         output = conv._compute_output(input_data)
 
-        expected_output = np.array([[ 56.,  72.],
-                                    [104., 120.]])
+        expected_output = np.array([[ 44.,  56.],
+                                    [80., 92.]])
         expected_output = expected_output[:, :, np.newaxis]  # 2x2x1
         
         assert output.shape == expected_output.shape
         assert np.allclose(output, expected_output)
 
-    def test_compute_output_single_input_multi_output_channel(self, tensor_3x3_frame_2_channel, tensor_2x2_frame_2_channel):
+    def test_compute_output_multi_input_multi_output_channel(self, tensor_3x3_frame_2_channel, tensor_2x2_frame_2_channel):
         input_data = tensor_3x3_frame_2_channel
         
         conv = Conv(kernel_width=2, kernel_height=2, input_channels=2, output_channels=2, padding=0, stride=1)
-        conv.weights = np.stack([tensor_2x2_frame_2_channel, tensor_2x2_frame_2_channel], axis=-1) # 2x2x2x2 (2 output channels)
+        conv.weights = tensor_2x2_frame_2_channel
         conv.bias = np.array([0, 0])
 
         output = conv._compute_output(input_data)
 
-        expected_output = np.array([[ 56.,  72.],
-                                    [104., 120.]])
-        expected_output = np.stack([expected_output, expected_output], axis=-1)  # 2x2x2
+        expected_output = np.array([[ 44.,  56.],
+                                    [80., 92.]])
+        expected_output = np.dstack((expected_output, expected_output))  # 2x2x2
         
         assert output.shape == expected_output.shape
         assert np.allclose(output, expected_output)
@@ -200,11 +197,10 @@ class TestConv:
         input_data = tensor_3x3_frame_2_channel
         
         conv = Conv(kernel_width=2, kernel_height=2, input_channels=2, output_channels=2, padding=0, stride=1)
-        conv.weights = np.stack([tensor_2x2_frame_2_channel, tensor_2x2_frame_2_channel], axis=-1) # 2x2x2x2 (2 output channels)
+        conv.weights = tensor_2x2_frame_2_channel # 2x2x2 (2 output channels)
         conv.bias = np.array([0, 0])
 
-        # Perform forward pass to store input
-        conv.forward(input_data)
+        conv.forward(input_data) # perform forward pass to store input
 
         gradient = np.random.rand(2, 2, 2)  # shape should match output shape
         grad_in = conv.backward(gradient)
@@ -219,7 +215,6 @@ class TestConv:
         
         conv = Conv(kernel_width=2, kernel_height=2, input_channels=1, output_channels=1, padding=0, stride=1)
         conv.weights = tensor_2x2_frame_1_channel
-        conv.weights = conv.weights[:, :, :, np.newaxis] # 2x2x1x1 (1 output channel)
         conv.bias = np.array([0])
 
         # Perform forward pass to store input
@@ -237,9 +232,135 @@ class TestConv:
         expected_grad_in = expected_grad_in[:, :, np.newaxis]  # 3x3x1
         expected_grad_weights = np.array([[27.0, 37.0],
                                           [57.0, 67.0]])
-        expected_grad_weights = expected_grad_weights[:, :, np.newaxis, np.newaxis]
+        expected_grad_weights = expected_grad_weights[:, :, np.newaxis]
         expected_grad_bias = np.array([10.0])  # sum of all gradients
 
         assert np.allclose(grad_in, expected_grad_in)
         assert np.allclose(conv.grad_weights, expected_grad_weights)
         assert np.allclose(conv.grad_bias, expected_grad_bias)
+
+class TestConvOverlappingBlockSparse:
+    @pytest.fixture
+    def tensor_2x2_frame_1_channel(self):
+        channel_in = np.array([[0.0, 1.0],
+                               [2.0, 3.0]]) # 2x2
+        return channel_in[:, :, np.newaxis]  # 2x2x1
+
+    @pytest.fixture
+    def tensor_2x2_frame_2_channel(self):
+        channel_in_1 = np.array([[0.0, 1.0],
+                                 [2.0, 3.0]]) # 2x2
+        channel_in_2 = np.array([[1.0, 2.0],
+                                 [3.0, 4.0]]) # 2x2
+        return np.stack([channel_in_1, channel_in_2], axis=-1) # 2x2x2
+
+    @pytest.fixture
+    def tensor_3x3_frame_1_channel(self):
+        channel_in = np.array([[0.0, 1.0, 2.0],
+                               [3.0, 4.0, 5.0],
+                               [6.0, 7.0, 8.0]]) # 3x3
+        return channel_in[:, :, np.newaxis]  # 3x3x1
+    
+    @pytest.fixture
+    def tensor_3x3_frame_2_channel(self):
+        channel_in_1 = np.array([[0.0, 1.0, 2.0], 
+                                 [3.0, 4.0, 5.0],
+                                 [6.0, 7.0, 8.0]]) # 3x3
+        channel_in_2 = np.array([[1.0, 2.0, 3.0],
+                                 [4.0, 5.0, 6.0],
+                                 [7.0, 8.0, 9.0]]) # 3x3
+        return np.stack([channel_in_1, channel_in_2], axis=-1) # 3x3x2
+
+    def test_forward_inference_single_output_channels(self):
+        NetworkStateManager.set(State.INFERENCE)
+
+        # 4-channel output from a Conv layer (only values of "1")
+        input_tensor = np.ones((3,3,4))
+
+        # layers and parameters
+        conv1 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[0,1]) # output feature map of 1x1
+        conv1.weights = np.ones((3,3,1))
+        conv1.bias = np.array([0.0])
+        conv2 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[2,3]) # output feature map of 1x1
+        conv2.weights = np.ones((3,3,1))
+        conv2.bias = np.array([0.0])
+        conv3 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[0,3]) # output feature map of 1x1
+        conv3.weights = np.ones((3,3,1))
+        conv3.bias = np.array([0.0])
+
+        # forward pass
+        out1 = conv1.forward(input_tensor)
+        out2 = conv2.forward(input_tensor)
+        out3 = conv3.forward(input_tensor)
+        out_all = np.concatenate([out1, out2, out3], axis=2)
+
+        expected_out = np.array([[[18.0, 18.0, 18.0]]])
+        assert out_all.shape == (1, 1, 3)
+        assert np.allclose(out_all, expected_out)
+
+    def test_backward_single_output_channels(self):
+        NetworkStateManager.set(State.TRAIN)
+
+        # 4-channel output from a Conv layer (only values of "1")
+        input_tensor = np.ones((3,3,4))
+        # layers and parameters
+        conv1 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[0,1]) # output feature map of 1x1
+        conv1.weights = np.ones((3,3,1))
+        conv1.bias = np.array([0.0])
+        conv2 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[2,3]) # output feature map of 1x1
+        conv2.weights = np.ones((3,3,1))
+        conv2.bias = np.array([0.0])
+        conv3 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[0,3]) # output feature map of 1x1
+        conv3.weights = np.ones((3,3,1))
+        conv3.bias = np.array([0.0])
+        # forward pass
+        out1 = conv1.forward(input_tensor)
+        out2 = conv2.forward(input_tensor)
+        out3 = conv3.forward(input_tensor)
+        out_all = np.concatenate([out1, out2, out3], axis=2)
+        # backward pass
+        gradient = np.ones_like(out_all) # assume the gradient of the loss function w.r.t. outputs is all ones
+        grad_in = np.zeros_like(input_tensor)
+        grad_in += conv1.backward(gradient[:, :, 0:1])
+        grad_in += conv2.backward(gradient[:, :, 1:2])
+        grad_in += conv3.backward(gradient[:, :, 2:3])
+        expected_grad_in = np.dstack((
+            np.full((3,3), 2.0),
+            np.full((3,3), 1.0),
+            np.full((3,3), 1.0),
+            np.full((3,3), 2.0)
+        ))
+        assert np.allclose(grad_in, expected_grad_in)
+
+    def test_forward_inference_multi_output_channels(self):
+        NetworkStateManager.set(State.INFERENCE)
+
+        # 4-channel output from a Conv layer (only values of "1")
+        input_tensor = np.ones((3,3,4))
+
+        # layers and parameters
+        conv1 = Conv(3, 3, 2, 1, 1, -1.0, 1, input_indices=[0,1]) # output feature map of 3x3
+        conv1.weights = np.ones((3,3,1))
+        conv1.bias = np.array([0.0])
+        conv2 = Conv(3, 3, 2, 1, 1, -1.0, 1, input_indices=[2,3]) # output feature map of 3x3
+        conv2.weights = np.ones((3,3,1))
+        conv2.bias = np.array([0.0])
+        conv3 = Conv(3, 3, 2, 1, 1, -1.0, 1, input_indices=[0,3]) # output feature map of 3x3
+        conv3.weights = np.ones((3,3,1))
+        conv3.bias = np.array([0.0])
+
+        # forward pass
+        out1 = conv1._forward_inference(input_tensor)
+        out2 = conv2._forward_inference(input_tensor)
+        out3 = conv3._forward_inference(input_tensor)
+        out_all = np.concatenate([out1, out2, out3], axis=2)
+
+        expected_out_per_module = np.array([[-1, 3, -1],
+                                            [3, 9, 3],
+                                            [-1, 3, -1]]) * 2
+        expected_out_per_module = expected_out_per_module[:, :, np.newaxis]
+        expected_out_all = np.concatenate([expected_out_per_module] * 3, axis=2)
+        assert np.allclose(out1, expected_out_per_module)
+        assert np.allclose(out2, expected_out_per_module)
+        assert np.allclose(out3, expected_out_per_module)
+        assert np.allclose(out_all, expected_out_all)

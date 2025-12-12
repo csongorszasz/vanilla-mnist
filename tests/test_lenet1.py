@@ -68,10 +68,10 @@ class TestLeNet1Forward:
     def test_weight_init(self, new_model):
         new_model.init_weights()
 
-        assert new_model.conv1.weights.shape == (5, 5, 1, 12)
+        assert new_model.conv1.weights.shape == (5, 5, 12)
         assert new_model.conv1.bias.shape == (12,)
 
-        assert new_model.conv2_1.weights.shape == (5, 5, 8, 4)
+        assert new_model.conv2_1.weights.shape == (5, 5, 4)
         assert new_model.conv2_1.bias.shape == (4,)
 
         assert new_model.fc1.weights.shape == (30, 192)
@@ -124,7 +124,6 @@ class TestLenet1ForwardBackward:
         return pd.DataFrame(data)
     
     @pytest.mark.parametrize("batch_size", [1, 5, 10])
-    # @pytest.mark.parametrize("batch_size", [1])
     def test_process_train_batch(self, new_model, random_train_data_dataframe, batch_size):
         new_model.init_weights()
 
