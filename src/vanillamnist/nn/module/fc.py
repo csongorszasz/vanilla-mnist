@@ -45,7 +45,7 @@ class FC(Module):
         return grad_in
 
     def update(self, optimizer_):
-        self.weights = optimizer_.update(self.weights, self.grad_weights)
+        self.weights = optimizer_.update(self.weights, self.grad_weights.T)
         self.bias = optimizer_.update(self.bias, self.grad_bias)
     
     def fan_in(self):

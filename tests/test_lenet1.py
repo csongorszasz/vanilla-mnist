@@ -55,7 +55,7 @@ class TestLeNet1Forward:
     def new_model(self):
         return LeNet1()
 
-    def test_count_parameters(self, new_model):
+    def test_count_parameters_1(self, new_model):
         report = new_model.count_parameters()
         logger.debug(f"\n{json.dumps(report, indent=2)}")
 
@@ -69,10 +69,10 @@ class TestLeNet1Forward:
         new_model.init_weights()
 
         assert new_model.conv1.weights.shape == (5, 5, 12)
-        assert new_model.conv1.bias.shape == (12,)
+        assert new_model.conv1.bias.shape == (8, 8, 12)
 
         assert new_model.conv2_1.weights.shape == (5, 5, 4)
-        assert new_model.conv2_1.bias.shape == (4,)
+        assert new_model.conv2_1.bias.shape == (4, 4, 4)
 
         assert new_model.fc1.weights.shape == (30, 192)
         assert new_model.fc1.bias.shape == (30,)
@@ -80,6 +80,15 @@ class TestLeNet1Forward:
         assert new_model.fc2.weights.shape == (10, 30)
         assert new_model.fc2.bias.shape == (10,)
     
+    def test_count_parameters_2(self, new_model):
+        new_model.init_weights()
+        assert new_model.conv1.weights.flatten().shape[0] + new_model.conv1.bias.flatten().shape[0] == 1068
+        layer2_weights = np.concatenate((new_model.conv2_1.weights, new_model.conv2_2.weights, new_model.conv2_3.weights), axis=2)
+        layer2_bias = np.concatenate((new_model.conv2_1.bias, new_model.conv2_2.bias, new_model.conv2_3.bias), axis=2)
+        assert new_model.conv2_1.input_channels * layer2_weights.flatten().shape[0] + layer2_bias.flatten().shape[0] == 2592
+        assert new_model.fc1.weights.flatten().shape[0] + new_model.fc1.bias.shape[0] == 5790
+        assert new_model.fc2.weights.flatten().shape[0] + new_model.fc2.bias.shape[0] == 310
+
     def test_inference(self, new_model):
         new_model.init_weights()
         dummy_input = np.random.rand(16, 16, 1)

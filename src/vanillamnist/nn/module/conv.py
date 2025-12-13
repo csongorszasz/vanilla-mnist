@@ -45,13 +45,14 @@ class Conv(Module):
         return out_shape, num_params
 
     def _forward_init(self, x, y=None):
+        out_shape = self.output_shape_from_raw_input(x)
         a = -2.4 / self.fan_in()
         b = 2.4 / self.fan_in()
         sample = np.random.random_sample((self.kernel_width, self.kernel_height, self.output_channels))
         self.weights = a + sample * (b-a)
-        self.bias = np.zeros((self.output_channels,))
+        self.bias = np.zeros(out_shape)
         logger.debug(f"weights_shape={self.weights.shape}, bias_shape={self.bias.shape}")
-        return self.output_shape_from_raw_input(x)
+        return out_shape
 
     def _do_padding(self, x):
         if self.padding > 0:
@@ -64,15 +65,14 @@ class Conv(Module):
         out = np.zeros(self.output_shape_from_padded_input(x))
         logger.debug(f"out_shape={out.shape}")
         for channel_out in range(out.shape[2]):
-            for channel_in_counter, channel_in_index in enumerate(self.input_indices):
+            for channel_in_index in self.input_indices:
                 kernel = self.weights[:, :, channel_out]
                 # slide the kernel over the input
                 for i in range(0, x.shape[0] - self.kernel_height + 1, self.stride):
                     for j in range(0, x.shape[1] - self.kernel_width + 1, self.stride):
                         # accumulation: 2D cross-correlation between input patch and kernel
                         out[i//self.stride, j//self.stride, channel_out] += (x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] * kernel).sum()
-            out[:, :, channel_out] += self.bias[channel_out]
-                
+        out += self.bias
         return out
 
     def _forward_inference(self, x, y=None):      
@@ -88,13 +88,12 @@ class Conv(Module):
         self.grad_weights = np.zeros_like(self.weights)
         self.grad_bias = np.zeros_like(self.bias)
         for channel_out in range(self.output_channels):
-            for channel_in_counter, channel_in_index in enumerate(self.input_indices):
+            for channel_in_index in self.input_indices:
                 for i in range(0, self.x.shape[0] - self.kernel_height + 1, self.stride):
                     for j in range(0, self.x.shape[1] - self.kernel_width + 1, self.stride):
                         grad_in[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] += gradient[i//self.stride, j//self.stride, channel_out] * self.weights[:, :, channel_out]
                         self.grad_weights[:, :, channel_out] += gradient[i//self.stride, j//self.stride, channel_out] * self.x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index]
-            self.grad_bias[channel_out] += gradient[:, :, channel_out].sum()                
-        logger.debug(f"grad_in.shape={grad_in.shape}, grad_weights.shape={self.grad_weights.shape}, grad_bias.shape={self.grad_bias.shape}")
+        self.grad_bias = gradient
         return self.without_padding(grad_in)
                         
     def update(self, optimizer_):

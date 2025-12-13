@@ -198,7 +198,7 @@ class TestConv:
         
         conv = Conv(kernel_width=2, kernel_height=2, input_channels=2, output_channels=2, padding=0, stride=1)
         conv.weights = tensor_2x2_frame_2_channel # 2x2x2 (2 output channels)
-        conv.bias = np.array([0, 0])
+        conv.bias = np.zeros((2,2,2))
 
         conv.forward(input_data) # perform forward pass to store input
 
@@ -215,7 +215,7 @@ class TestConv:
         
         conv = Conv(kernel_width=2, kernel_height=2, input_channels=1, output_channels=1, padding=0, stride=1)
         conv.weights = tensor_2x2_frame_1_channel
-        conv.bias = np.array([0])
+        conv.bias = np.zeros((2,2,1))
 
         # Perform forward pass to store input
         conv.forward(input_data)
@@ -233,7 +233,7 @@ class TestConv:
         expected_grad_weights = np.array([[27.0, 37.0],
                                           [57.0, 67.0]])
         expected_grad_weights = expected_grad_weights[:, :, np.newaxis]
-        expected_grad_bias = np.array([10.0])  # sum of all gradients
+        expected_grad_bias = gradient
 
         assert np.allclose(grad_in, expected_grad_in)
         assert np.allclose(conv.grad_weights, expected_grad_weights)

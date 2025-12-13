@@ -51,7 +51,7 @@ class LeNet1(Module):
         self.fc2 = FC(30, 10)
         
         # activation functions
-        self.tanh = TanH(A=1.7159, S=2/3)
+        self.tanh = TanH(A=1, S=1)
 
         self.loss_ = loss.MeanSquaredError()
         self.optimizer_ = optimizer.StochasticGradientDescent(learning_rate=0.0005)
@@ -344,9 +344,11 @@ class LeNet1(Module):
         g_h2 = g_h2_act @ np.diag(self.tanh.grad(self.h2.flatten()))
 
         g_h2 = g_h2.reshape(self.h2.shape)  # reshape to feature map dimensions
-        g_h1_act = np.zeros_like(self.h1_act)
-        for layer in (self.conv2_1, self.conv2_2, self.conv2_3):
-            g_h1_act += layer.backward(g_h2)
+        g_h1_act = (
+            self.conv2_1.backward(g_h2[:, :, 0:4])
+            + self.conv2_2.backward(g_h2[:, :, 4:8])
+            + self.conv2_3.backward(g_h2[:, :, 8:12])
+        )
         g_h1 = g_h1_act * self.tanh.grad(self.h1.flatten()).reshape(self.h1_act.shape)
 
         g_input = self.conv1.backward(g_h1)

@@ -23,4 +23,4 @@ class StochasticGradientDescent(Optimizer):
         self.learning_rate = learning_rate
 
     def update(self, parameters, gradients):
-        return parameters - self.learning_rate * gradients.reshape(parameters.shape)
+        return parameters - self.learning_rate * gradients
