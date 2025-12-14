@@ -46,8 +46,8 @@ class Conv(Module):
 
     def _forward_init(self, x, y=None):
         out_shape = self.output_shape_from_raw_input(x)
-        a = -2.4 / self.fan_in()
-        b = 2.4 / self.fan_in()
+        a = -2.4 / self.fan_in() ** 0.5
+        b = 2.4 / self.fan_in() ** 0.5
         sample = np.random.random_sample((self.kernel_width, self.kernel_height, self.output_channels))
         self.weights = a + sample * (b-a)
         self.bias = np.zeros(out_shape)

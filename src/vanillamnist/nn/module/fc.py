@@ -20,8 +20,8 @@ class FC(Module):
         return out_shape, num_params
 
     def _forward_init(self, x, y=None):
-        a = -2.4 / self.fan_in()
-        b = 2.4 / self.fan_in()
+        a = -2.4 / self.fan_in() ** 0.5
+        b = 2.4 / self.fan_in() ** 0.5
         sample = np.random.random_sample((self.output_dim, self.input_dim))
         self.weights = a + sample * (b-a)
         self.bias = np.zeros((self.output_dim,))
