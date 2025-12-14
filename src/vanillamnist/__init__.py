@@ -62,3 +62,5 @@ class TrainingParameters:
 MODELS_DIR = Path("models")
 if not MODELS_DIR.exists():
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
+
+BEST_MODEL_PATH = MODELS_DIR / "lenet1_20251214_074353_epochs23_batchSize1_learningRate0.030000_trainAccuracy0.954300_testAccuracy0.949500_avgLoss0.030158.pkl"

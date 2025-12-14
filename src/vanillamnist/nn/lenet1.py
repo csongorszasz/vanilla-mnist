@@ -28,7 +28,7 @@ class LeNet1(Module):
     INPUT_SHAPE = (16, 16, 1)
 
     def __init__(self, weights_path=None, model_path=None, session_path=None):
-        self.session_path = session_path
+        self.session_path = session_path # path to directory where training info is saved
         self.model_path = model_path
         if self.model_path:
             self.load_pickle()

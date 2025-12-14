@@ -1,7 +1,8 @@
 import pandas as pd
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from io import BytesIO
+import tkinter as tk
 import click
 import random
 from vanillamnist.nn.lenet1 import LeNet1
@@ -12,6 +13,7 @@ from tqdm import tqdm
 from vanillamnist.nn.optimizer import StochasticGradientDescent
 from vanillamnist import MODELS_DIR
 from datetime import datetime
+from .canvas import Canvas
 
 # Set log level
 logger.remove()
@@ -140,13 +142,20 @@ def _preprocess():
         click.echo(f"Saved to: {dataset.splits_preprocessed[split]}")
 
 @main.command()
-def draw():
+@click.option("--model-path", 
+              type=click.Path(), 
+              help="Path to .pkl file. If not specified, the best available model is loaded.", 
+              default=None)
+def draw(model_path):
+    """Interactive GUI for drawing digits and running real-time model inference.
+    
+    Displays a canvas where users can draw a digit, with live inference results
+    including predicted class and output activations.
     """
-    # GUI canvas for drawing
-    # run inference in a loop as the user is drawing on it
-    # show real-time inference information (e.g.: output layer activations; feature maps)
-    """
-    raise NotImplementedError
+    root = tk.Tk()
+    root.title("Draw Digits")
+    app = Canvas(root, model_path=model_path)
+    root.mainloop()
 
 if __name__ == "__main__":
     main()
