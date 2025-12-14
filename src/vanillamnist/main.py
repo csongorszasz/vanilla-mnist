@@ -95,10 +95,10 @@ def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, t
     net = LeNet1(model_path=model_path, session_path=session_path)
     if not model_path:
         net.init_weights() # random weights
-        optimizers = {
-            "sgd": StochasticGradientDescent(learning_rate)
-        }
-        net.optimizer_ = optimizers[optimizer]
+    optimizers = {
+        "sgd": StochasticGradientDescent(learning_rate)
+    }
+    net.optimizer_ = optimizers[optimizer]
     
     # start the training loop
     if test:
