@@ -153,7 +153,7 @@ def draw(model_path):
     including predicted class and output activations.
     """
     root = tk.Tk()
-    root.title("Draw Digits")
+    root.title("LeNet-1")
     app = Canvas(root, model_path=model_path)
     root.mainloop()
 
