@@ -22,6 +22,7 @@ states:
 from enum import Enum
 from loguru import logger
 from pathlib import Path
+import json
 
 class State(Enum):
     COUNT = 0
@@ -40,6 +41,22 @@ class NetworkStateManager:
     @classmethod
     def get(cls) -> int:
         return cls._state
+
+class TrainingParameters:
+    def __init__(self, n_epochs: int, batch_size: int, optimizer: str, learning_rate: float, shuffle: bool, prev_model_name: str = "N/A"):
+        self.n_epochs = n_epochs
+        self.batch_size = batch_size
+        self.optimizer = optimizer
+        self.learning_rate = learning_rate
+        self.shuffle = shuffle
+        self.prev_model_name = prev_model_name
+
+    def to_dict(self):
+        return self.__dict__
+
+    def save_json(self, path):
+        with open(path, "w") as f:
+            json.dump(self.to_dict(), f, indent=4)
 
 # saved models
 MODELS_DIR = Path("models")

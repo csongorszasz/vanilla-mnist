@@ -11,6 +11,7 @@ import sys
 from tqdm import tqdm
 from vanillamnist.nn.optimizer import StochasticGradientDescent
 from vanillamnist import MODELS_DIR
+from datetime import datetime
 
 # Set log level
 logger.remove()
@@ -72,18 +73,26 @@ def test_inference():
     click.echo(f"Loss ({net.loss_}): {loss:.6f}")
 
 @main.command()
-@click.option("--model_path", type=click.Path(), help="Path to load a model from.", default=None)
+@click.option("--model-path", type=click.Path(), help="Path to load a model from.", default=None)
 @click.option("--n-epochs", type=int, required=True)
 @click.option("--batch-size", type=int, required=True)
 @click.option("--optimizer", type=click.Choice(["sgd"]), default="sgd")
 @click.option("--learning-rate", type=float, required=True)
-def train(model_path, n_epochs, batch_size, optimizer, learning_rate):
+@click.option("--shuffle", is_flag=True, default=False, help="Shuffle training data each epoch.")
+@click.option("--test", is_flag=True, default=False, help="Run with reduced dataset size.")
+def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, test):
+    session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+    session_path = MODELS_DIR / session_id
+    session_path.mkdir(parents=True, exist_ok=True)
+    log_file_path = session_path / "training.log"
+    logger.add(log_file_path, level="INFO")
+
     if not all(path.exists() for path in dataset.splits_preprocessed.values()):
         _preprocess()
     train_data = dataset.load_dataset(dataset.splits_preprocessed["train"])
     test_data = dataset.load_dataset(dataset.splits_preprocessed["test"])
 
-    net = LeNet1(model_path=model_path)
+    net = LeNet1(model_path=model_path, session_path=session_path)
     if not model_path:
         net.init_weights() # random weights
         optimizers = {
@@ -92,12 +101,23 @@ def train(model_path, n_epochs, batch_size, optimizer, learning_rate):
         net.optimizer_ = optimizers[optimizer]
     
     # start the training loop
-    net.train(
-        train_data,
-        test_data,
-        n_epochs=n_epochs,
-        batch_size=batch_size
-    )
+    if test:
+        reduced_size = 10
+        net.train(
+            train_data[:reduced_size],
+            test_data[:reduced_size],
+            n_epochs=n_epochs,
+            batch_size=batch_size,
+            shuffle=shuffle
+        )
+    else:
+        net.train(
+            train_data,
+            test_data,
+            n_epochs=n_epochs,
+            batch_size=batch_size,
+            shuffle=shuffle
+        )
     net.save_pickle()
 
 def _preprocess():

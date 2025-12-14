@@ -5,13 +5,14 @@ from .activation import *
 from PIL import Image
 from .module.module import Module
 from loguru import logger
-from vanillamnist import NetworkStateManager, State, MODELS_DIR
+from vanillamnist import NetworkStateManager, State, MODELS_DIR, TrainingParameters
 import pandas as pd
 from tqdm import tqdm
 from ..dataset import load_batch
 from . import loss, optimizer
 import pickle
 from datetime import datetime
+from pathlib import Path
 
 class LeNet1(Module):
     """LeNet-1 convolutional neural network architecture.
@@ -26,9 +27,11 @@ class LeNet1(Module):
 
     INPUT_SHAPE = (16, 16, 1)
 
-    def __init__(self, weights_path=None, model_path=None):
-        if model_path:
-            self.load_pickle(model_path)
+    def __init__(self, weights_path=None, model_path=None, session_path=None):
+        self.session_path = session_path
+        self.model_path = model_path
+        if self.model_path:
+            self.load_pickle()
             return
 
         super().__init__()
@@ -54,16 +57,14 @@ class LeNet1(Module):
         self.tanh = TanH(A=1, S=1)
 
         self.loss_ = loss.MeanSquaredError()
-        self.optimizer_ = optimizer.StochasticGradientDescent(learning_rate=0.0005)
+        self.optimizer_ = None
 
         # versioning metadata
         self.metadata = {
-            "epochs": 0,
-            "batchSize": 0,
-            "learningRate": 0.,
             "trainAccuracy": 0.,
+            "trainAvgLoss": 0.,
             "testAccuracy": 0.,
-            "avgLoss": 0.
+            "testAvgLoss": 0.
         }
 
     def __repr__(self):
@@ -115,12 +116,11 @@ class LeNet1(Module):
         """Creates the weight tensors. If path to an input file is given, loads weights from there. Else, initializes randomly."""
         NetworkStateManager.set(State.INIT)
         if path:
-            logger.info(f"loading weights from: {path}")
-            raise NotImplementedError
+            logger.info(f"loaded weights from: {path}")
+            raise NotImplementedError # loading is done from pickle (.pkl) files for now which loades an entire LeNet1 instance
         else:
-            logger.info(f"initializing weights randomly")
             self.forward(self.INPUT_SHAPE)
-        logger.info(f"weights initialized")
+            logger.info(f"weights initialized")
         self.weights_initialized = True
 
     def inference(self, x):
@@ -129,7 +129,7 @@ class LeNet1(Module):
         NetworkStateManager.set(State.INFERENCE)
         return self.forward(x)
 
-    def train(self, train_data, test_data, n_epochs, batch_size):
+    def train(self, train_data, test_data, n_epochs, batch_size, shuffle):
         """The training loop.
 
         Args:
@@ -137,41 +137,48 @@ class LeNet1(Module):
             test_data (pd.DataFrame): testing dataset
             n_epochs (int): number of epochs to train for
             batch_size (int): size of each training batch
+            shuffle (bool): whether to shuffle training data each epoch
         """
         if not self.weights_initialized:
             raise RuntimeError("weights not initialized; call init_weights() before training")
+        if not self.optimizer_:
+            raise RuntimeError("optimizer not set; set self.optimizer_ before training")
         NetworkStateManager.set(State.TRAIN)
-        logger.info(f"launching training [n_epochs={n_epochs}, loss={self.loss_}], batch_size={batch_size}]")
         
-        total_epochs = self.metadata["epochs"] + n_epochs
-        if self.metadata["epochs"] > 0:
-            state_str = " | ".join(f"{key}={value}" for key, value in self.metadata.items())
-            logger.info(f"continuing training from previous state: {state_str}")
+        training_params = TrainingParameters(
+            n_epochs=n_epochs,
+            batch_size=batch_size,
+            optimizer=type(self.optimizer_).__name__,
+            learning_rate=self.optimizer_.learning_rate,
+            shuffle=shuffle,
+            prev_model_name=Path(self.model_path).stem if self.model_path else "N/A"
+        )
+        training_params.save_json(self.session_path / "training_parameters.json")
+        logger.info(f"training parameters: {training_params.to_dict()}")
 
         n_batches = len(train_data) // batch_size
-        for epoch in range(total_epochs - n_epochs, total_epochs):
-            shuffled_train_data = train_data.sample(frac=1).reset_index(drop=True)
+        for epoch in range(n_epochs):
+            shuffled_train_data = train_data.sample(frac=1).reset_index(drop=True) if shuffle else train_data
             cnt_correct_train = 0
-            total_loss = 0.0
-            pbar = tqdm(load_batch(shuffled_train_data, batch_size), total=n_batches, desc=f"epoch={epoch+1}")
+            total_loss_train = 0.0
+            pbar = tqdm(load_batch(shuffled_train_data, batch_size), total=n_batches, desc=f"Epoch {epoch+1}")
             for batch_nr, batch in enumerate(pbar, 1):
                 cnt_correct, loss = self._process_train_batch(batch)
                 cnt_correct_train += cnt_correct
-                total_loss += loss
-                avg_loss = total_loss / batch_nr
-                pbar.set_postfix(avg_loss=f"{avg_loss:.6f}")
+                total_loss_train += loss
+                avg_loss_train = total_loss_train / batch_nr
+                pbar.set_postfix(avg_loss_train=f"{avg_loss_train:.6f}")
             
             train_accuracy = cnt_correct_train / len(train_data)
-            test_accuracy = self._accuracy(test_data, batch_size)
+            test_accuracy, avg_loss_test = self._accuracy(test_data, batch_size)
 
-            logger.info(f"train_accuracy={train_accuracy*100:.2f}% | test_accuracy={test_accuracy*100:.2f}%")
+            logger.info(f"train_accuracy={train_accuracy*100:.2f}% | avg_loss={avg_loss_train:.6f}")
+            logger.info(f"test_accuracy= {test_accuracy*100:.2f}% | avg_loss={avg_loss_test:.6f}")
 
-        self.metadata["epochs"] += n_epochs
-        self.metadata["batchSize"] = batch_size
-        self.metadata["learningRate"] = self.optimizer_.learning_rate
         self.metadata["trainAccuracy"] = train_accuracy
+        self.metadata["trainAvgLoss"] = avg_loss_train
         self.metadata["testAccuracy"] = test_accuracy
-        self.metadata["avgLoss"] = avg_loss
+        self.metadata["testAvgLoss"] = avg_loss_test
 
     def _process_train_batch(self, batch):
         """Processes a single training batch: forward pass, loss calculation, backward pass, weights update.
@@ -201,15 +208,17 @@ class LeNet1(Module):
             batch (pd.DataFrame): testing samples
 
         Returns:
-            int: number of correct predictions in the batch
+            tuple: (number of correct predictions in the batch, mean loss over the batch)
         """
         cnt_correct = 0
+        total_loss = 0
         for _, sample in batch.iterrows(): # row index is omitted
             img, lbl = sample.image, sample.label
-            out = self.forward(img)
+            out, loss_, _ = self.forward(img, lbl)
+            total_loss += loss_
             predicted_label = np.argmax(out)
             cnt_correct += (predicted_label == lbl)
-        return cnt_correct
+        return cnt_correct, total_loss / len(batch)
 
     def _accuracy(self, test_data, batch_size):
         """Calculates network inference accuracy on a given test dataset.
@@ -219,16 +228,16 @@ class LeNet1(Module):
             batch_size (int): size of each testing batch
 
         Returns:
-            float: value in [0,1]
+            tuple: (accuracy on the test dataset, average loss on the test dataset)
         """
-        prev_state = NetworkStateManager.get()
-        NetworkStateManager.set(State.INFERENCE)
         accuracy = 0.0
-        for batch in load_batch(test_data, batch_size=1):
-            cnt_correct = self._process_test_batch(batch)
+        total_loss = 0.0
+        n_batches = len(test_data) // batch_size
+        for batch in tqdm(load_batch(test_data, batch_size=batch_size), total=n_batches, desc="Evaluating on test set"):
+            cnt_correct, loss_ = self._process_test_batch(batch)
             accuracy += cnt_correct / len(test_data)
-        NetworkStateManager.set(prev_state)
-        return accuracy
+            total_loss += loss_
+        return accuracy, total_loss / n_batches
 
     def _forward_count(self, x, y=None):
         # hidden layer number 1
@@ -370,7 +379,7 @@ class LeNet1(Module):
     
     def save_pickle(self):
         """Dumps the model to a pickle file in the predefined 'models' directory."""
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        session_id = self.session_path.name
         metadata_str_list = []
         for key, value in self.metadata.items():
             if isinstance(value, float):
@@ -379,14 +388,25 @@ class LeNet1(Module):
                 value_str = str(value)
             metadata_str_list.append(f"{key}{value_str}")
         metadata_str = "_".join(metadata_str_list)
-        model_name = f"lenet1_{timestamp}_{metadata_str}.pkl"
-        path = MODELS_DIR / model_name
+        model_name = f"lenet1_{session_id}_{metadata_str}.pkl"
+        path = self.session_path / model_name
         with open(path, 'wb') as f:
             pickle.dump(self, f)
         logger.info(f"model saved to: {path}")
 
-    def load_pickle(self, path):
-        with open(path, 'rb') as f:
+    def load_pickle(self):
+        with open(self.model_path, 'rb') as f:
             obj = pickle.load(f)
+
+        # preserve before overwriting
+        session_path = getattr(self, "session_path", None)
+        model_path = getattr(self, "model_path", None)
+
         self.__dict__.update(obj.__dict__)
-        logger.info(f"loaded model from: {path}")
+
+        # restore overwritten attributes
+        self.model_path = model_path
+        self.session_path = session_path
+
+        logger.info(f"loaded model from: {self.model_path}")
+        logger.info(f"session path: {self.session_path}")

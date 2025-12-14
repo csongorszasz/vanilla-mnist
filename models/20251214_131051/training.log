@@ -1,0 +1,7 @@
+2025-12-14 13:10:52.108 | INFO     | vanillamnist:set:39 - network state set to: INIT
+2025-12-14 13:10:52.109 | INFO     | vanillamnist.nn.lenet1:init_weights:123 - weights initialized
+2025-12-14 13:10:52.110 | INFO     | vanillamnist:set:39 - network state set to: TRAIN
+2025-12-14 13:10:52.110 | INFO     | vanillamnist.nn.lenet1:train:157 - training parameters: {'n_epochs': 1, 'batch_size': 1, 'optimizer': 'StochasticGradientDescent', 'learning_rate': 0.03, 'shuffle': False, 'prev_model_name': 'N/A'}
+2025-12-14 13:28:57.563 | INFO     | vanillamnist.nn.lenet1:train:175 - train_accuracy=89.29% | avg_loss=0.067452
+2025-12-14 13:28:57.563 | INFO     | vanillamnist.nn.lenet1:train:176 - test_accuracy= 92.13% | avg_loss=0.051651
+2025-12-14 13:28:57.564 | INFO     | vanillamnist.nn.lenet1:save_pickle:395 - model saved to: models/20251214_131051/lenet1_20251214_131051_trainAccuracy0.892900_trainAvgLoss0.067452_testAccuracy0.921300_testAvgLoss0.051651.pkl
