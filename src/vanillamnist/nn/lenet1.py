@@ -172,8 +172,7 @@ class LeNet1(Module):
             train_accuracy = cnt_correct_train / len(train_data)
             test_accuracy, avg_loss_test = self._accuracy(test_data, batch_size)
 
-            logger.info(f"train_accuracy={train_accuracy*100:.2f}% | avg_loss={avg_loss_train:.6f}")
-            logger.info(f"test_accuracy= {test_accuracy*100:.2f}% | avg_loss={avg_loss_test:.6f}")
+            logger.info(f"epoch={epoch+1:3d} || train_accuracy={train_accuracy*100:.2f}% | train_loss={avg_loss_train:.6f} || test_accuracy= {test_accuracy*100:.2f}% | test_loss={avg_loss_test:.6f}")
 
         self.metadata["trainAccuracy"] = train_accuracy
         self.metadata["trainAvgLoss"] = avg_loss_train
