@@ -68,51 +68,74 @@ class TrainingParameters:
 
 class TrainingMonitoring:
     def __init__(self):
-        self.epoch = 0
+        self.current_epoch = 0
+        self.epochs = []
         self.train_accuracy = []
         self.test_accuracy = []
         self.train_loss = []
         self.test_loss = []
+        self.fig = None
+        self.ax1 = None
+        self.ax2 = None
+
+    def add_subepoch(self, epoch_fraction, train_loss):
+        self.epochs.append(self.current_epoch + epoch_fraction)
+        self.train_loss.append(train_loss)
+        self._update_plot(train_loss_only=True)
 
     def add_epoch(self, train_acc, test_acc, train_loss, test_loss):
-        self.epoch += 1
+        self.current_epoch += 1
+        self.epochs.append(self.current_epoch)
         self.train_accuracy.append(train_acc)
         self.test_accuracy.append(test_acc)
         self.train_loss.append(train_loss)
         self.test_loss.append(test_loss)
+        self._update_plot()
 
-    def _create_plot(self):
-        """Create the training progress plot."""
-        epochs = list(range(1, self.epoch + 1))
-
-        plt.figure(figsize=(12, 5))
-
-        fig, ax1 = plt.subplots(figsize=(10, 6))
-        
-        # Plot accuracy on left y-axis
-        ax1.set_xlabel('Epoch', fontsize=12, fontweight='bold')
-        ax1.set_ylabel('Accuracy (%)', color='tab:blue', fontsize=12, fontweight='bold')
-        ax1.plot(epochs, self.train_accuracy, label='Train Accuracy', color='tab:blue', 
-            linestyle='-', linewidth=2, marker='o', markersize=4, alpha=0.8)
-        ax1.plot(epochs, self.test_accuracy, label='Test Accuracy', color='tab:cyan', 
-            linestyle='-', linewidth=2, marker='s', markersize=4, alpha=0.8)
-        ax1.tick_params(axis='y', labelcolor='tab:blue', labelsize=10)
-        ax1.legend(loc='upper left', fontsize=10, framealpha=0.9)
-        ax1.grid(True, alpha=0.3, linestyle='--')
-        
-        # Plot loss on right y-axis
-        ax2 = ax1.twinx()
-        ax2.set_ylabel('Loss', color='tab:red', fontsize=12, fontweight='bold')
-        ax2.plot(epochs, self.train_loss, label='Train Loss', color='tab:red', 
-            linestyle='--', linewidth=2, marker='^', markersize=4, alpha=0.8)
-        ax2.plot(epochs, self.test_loss, label='Test Loss', color='tab:orange', 
-            linestyle='--', linewidth=2, marker='v', markersize=4, alpha=0.8)
-        ax2.tick_params(axis='y', labelcolor='tab:red', labelsize=10)
-        ax2.legend(loc='upper right', fontsize=10, framealpha=0.9)
-        
-        plt.title('Training Monitoring')
+    def _update_plot(self, train_loss_only=False):
+        """Update the training progress plot."""
+        if train_loss_only:
+            if self.fig is None:
+                self.fig, self.ax1 = plt.subplots(figsize=(10, 6))
+            
+            self.ax1.clear()
+            self.ax1.plot(range(1, len(self.train_loss) + 1), self.train_loss, 
+                    label='Train Loss', color='tab:red', 
+                    linestyle='-', linewidth=2, alpha=0.8)
+            self.ax1.set_xlabel('Batch', fontsize=12, fontweight='bold')
+            self.ax1.set_ylabel('Loss', fontsize=12, fontweight='bold')
+            self.ax1.set_title('Training Loss Progress', fontsize=14, fontweight='bold')
+            self.ax1.legend(loc='upper right', fontsize=10, framealpha=0.9)
+            self.ax1.grid(True, alpha=0.3, linestyle='--')
+        else:
+            if self.fig is None:
+                self.fig, self.ax1 = plt.subplots(figsize=(10, 6))
+                self.ax2 = self.ax1.twinx()
+            
+            self.ax1.clear()
+            self.ax2.clear()
+            
+            # Plot accuracy on left y-axis
+            self.ax1.set_xlabel('Epoch', fontsize=12, fontweight='bold')
+            self.ax1.set_ylabel('Accuracy (%)', color='tab:blue', fontsize=12, fontweight='bold')
+            self.ax1.plot(self.epochs, self.train_accuracy, label='Train Accuracy', color='tab:blue', 
+                linestyle='-', linewidth=2, marker='o', markersize=4, alpha=0.8)
+            self.ax1.plot(self.epochs, self.test_accuracy, label='Test Accuracy', color='tab:cyan', 
+                linestyle='-', linewidth=2, marker='s', markersize=4, alpha=0.8)
+            self.ax1.tick_params(axis='y', labelcolor='tab:blue', labelsize=10)
+            self.ax1.legend(loc='upper left', fontsize=10, framealpha=0.9)
+            self.ax1.grid(True, alpha=0.3, linestyle='--')
+            
+            # Plot loss on right y-axis
+            self.ax2.set_ylabel('Loss', color='tab:red', fontsize=12, fontweight='bold')
+            self.ax2.plot(self.epochs, self.train_loss, label='Train Loss', color='tab:red', 
+                linestyle='--', linewidth=2, marker='^', markersize=4, alpha=0.8)
+            self.ax2.plot(self.epochs, self.test_loss, label='Test Loss', color='tab:orange', 
+                linestyle='--', linewidth=2, marker='v', markersize=4, alpha=0.8)
+            self.ax2.tick_params(axis='y', labelcolor='tab:red', labelsize=10)
+            self.ax2.legend(loc='upper right', fontsize=10, framealpha=0.9)
+            
+            self.fig.suptitle('Training Monitoring', fontsize=14, fontweight='bold')
 
     def save_plot(self, path):
-        self._create_plot()
-        plt.savefig(path)
-        plt.close()
+        self.fig.savefig(path)
