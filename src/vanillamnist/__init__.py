@@ -67,7 +67,9 @@ class TrainingParameters:
             json.dump(self.to_dict(), f, indent=4)
 
 class TrainingMonitoring:
-    def __init__(self):
+    def __init__(self, frequent_monitor):
+        self.frequent_monitor = frequent_monitor
+
         self.current_epoch = 0
         self.epochs = []
         self.epoch_indices = []  # For accuracy plots (full epochs only)
@@ -100,55 +102,62 @@ class TrainingMonitoring:
         self._update_metrics_plot()
 
     def _update_loss_plot(self):
-        """Update the continuous training loss plot."""
+        """Update the subepoch training loss plot."""
+        if self.frequent_monitor is False:
+            return
+
         if self.fig_loss is None:
+            plt.ion()  # Enable interactive mode
             self.fig_loss, self.ax_loss = plt.subplots(figsize=(10, 6))
+            self.ax_loss.set_xlabel('Epoch')
+            self.ax_loss.set_ylabel('Loss')
+            self.ax_loss.set_title('Training Loss (frequently updated)')
+            self.ax_loss.grid(True, alpha=0.3)
         
         self.ax_loss.clear()
-        self.ax_loss.set_xlabel('Epoch', fontsize=12, fontweight='bold')
-        self.ax_loss.set_ylabel('Training Loss', color='tab:red', fontsize=12, fontweight='bold')
-        self.ax_loss.plot(self.epochs, self.train_loss, color='tab:red', 
-            linestyle='-', linewidth=2, alpha=0.8)
-        self.ax_loss.tick_params(axis='y', labelcolor='tab:red', labelsize=10)
-        self.ax_loss.grid(True, alpha=0.3, linestyle='--')
-        self.fig_loss.suptitle('Training Loss (Per batch or less frequent)', fontsize=14, fontweight='bold')
-        plt.figure(self.fig_loss.number)
-        plt.pause(0.001)
+        self.ax_loss.plot(self.epochs, self.train_loss, 'b-', linewidth=1, label='Train Loss')
+        self.ax_loss.set_xlabel('Epoch')
+        self.ax_loss.set_ylabel('Loss')
+        self.ax_loss.set_title('Training Loss (frequently updated)')
+        self.ax_loss.legend()
+        self.ax_loss.grid(True, alpha=0.3)
+        
+        self.fig_loss.canvas.draw()
+        self.fig_loss.canvas.flush_events()
+        plt.pause(0.01)
 
     def _update_metrics_plot(self):
         """Update the epoch-level metrics plot (accuracy and loss)."""
         if self.fig_metrics is None:
-            self.fig_metrics, self.ax_metrics1 = plt.subplots(figsize=(10, 6))
-        if self.ax_metrics2 is None:
-            self.ax_metrics2 = self.ax_metrics1.twinx()
+            plt.ion()  # Enable interactive mode
+            self.fig_metrics, (self.ax_metrics1, self.ax_metrics2) = plt.subplots(2, 1, figsize=(10, 10))
         
+        # Accuracy subplot
         self.ax_metrics1.clear()
+        self.ax_metrics1.plot(self.epoch_indices, self.train_accuracy, 'g-o', label='Train Accuracy', markersize=4)
+        self.ax_metrics1.plot(self.epoch_indices, self.test_accuracy, 'r-s', label='Test Accuracy', markersize=4)
+        self.ax_metrics1.set_xlabel('Epoch')
+        self.ax_metrics1.set_ylabel('Accuracy')
+        self.ax_metrics1.set_title('Training and Test Accuracy')
+        self.ax_metrics1.legend()
+        self.ax_metrics1.grid(True, alpha=0.3)
+        
+        # Loss subplot
         self.ax_metrics2.clear()
+        self.ax_metrics2.plot(self.epoch_indices, [self.train_loss[i] for i in range(len(self.epoch_indices))], 
+                             'b-o', label='Train Loss', markersize=4)
+        self.ax_metrics2.plot(self.epoch_indices, self.test_loss, 'c-s', label='Test Loss', markersize=4)
+        self.ax_metrics2.set_xlabel('Epoch')
+        self.ax_metrics2.set_ylabel('Loss')
+        self.ax_metrics2.set_title('Training and Test Loss')
+        self.ax_metrics2.legend()
+        self.ax_metrics2.grid(True, alpha=0.3)
         
-        # Plot accuracy on left y-axis
-        self.ax_metrics1.set_xlabel('Epoch', fontsize=12, fontweight='bold')
-        self.ax_metrics1.set_ylabel('Accuracy (%)', color='tab:blue', fontsize=12, fontweight='bold')
-        self.ax_metrics1.plot(self.epoch_indices, self.train_accuracy, label='Train Accuracy', color='tab:blue', 
-            linestyle='-', linewidth=2, marker='o', markersize=6, alpha=0.8)
-        self.ax_metrics1.plot(self.epoch_indices, self.test_accuracy, label='Test Accuracy', color='tab:cyan', 
-            linestyle='-', linewidth=2, marker='s', markersize=6, alpha=0.8)
-        self.ax_metrics1.tick_params(axis='y', labelcolor='tab:blue', labelsize=10)
-        self.ax_metrics1.legend(loc='upper left', fontsize=10, framealpha=0.9)
-        self.ax_metrics1.grid(True, alpha=0.3, linestyle='--')
+        self.fig_metrics.tight_layout()
+        self.fig_metrics.canvas.draw()
+        self.fig_metrics.canvas.flush_events()
+        plt.pause(0.01)
         
-        # Plot loss on right y-axis
-        self.ax_metrics2.set_ylabel('Loss', color='tab:red', fontsize=12, fontweight='bold')
-        self.ax_metrics2.plot(self.epoch_indices, self.train_loss[::len(self.train_loss)//len(self.epoch_indices) if len(self.train_loss) > len(self.epoch_indices) else 1][-len(self.epoch_indices):], 
-            label='Train Loss', color='tab:red', linestyle='--', linewidth=2, marker='^', markersize=6, alpha=0.8)
-        self.ax_metrics2.plot(self.epoch_indices, self.test_loss, label='Test Loss', color='tab:orange', 
-            linestyle='--', linewidth=2, marker='v', markersize=6, alpha=0.8)
-        self.ax_metrics2.tick_params(axis='y', labelcolor='tab:red', labelsize=10)
-        self.ax_metrics2.legend(loc='upper right', fontsize=10, framealpha=0.9)
-        
-        self.fig_metrics.suptitle('Training Metrics (Per Epoch)', fontsize=14, fontweight='bold')
-        plt.figure(self.fig_metrics.number)
-        plt.pause(0.001)
-
     def save_plot(self, path):
         # Save both plots
         if self.fig_loss is not None:

@@ -129,7 +129,7 @@ class LeNet1(Module):
         NetworkStateManager.set(State.INFERENCE)
         return self.forward(x)
 
-    def train(self, train_data, test_data, n_epochs, batch_size, shuffle):
+    def train(self, train_data, test_data, n_epochs, batch_size, shuffle, frequent_monitor):
         """The training loop.
 
         Args:
@@ -138,6 +138,7 @@ class LeNet1(Module):
             n_epochs (int): number of epochs to train for
             batch_size (int): size of each training batch
             shuffle (bool): whether to shuffle training data each epoch
+            frequent_monitor (bool): whether to update training monitor frequently within each epoch
         """
         if not self.weights_initialized:
             raise RuntimeError("weights not initialized; call init_weights() before training")
@@ -156,7 +157,7 @@ class LeNet1(Module):
         training_params.save_json(self.session_path / "training_parameters.json")
         logger.info(f"training parameters: {training_params.to_dict()}")
 
-        train_monitor = TrainingMonitoring()
+        train_monitor = TrainingMonitoring(frequent_monitor)
 
         n_batches = len(train_data) // batch_size
         for epoch in range(n_epochs):
@@ -170,8 +171,8 @@ class LeNet1(Module):
                 total_loss_train += loss
                 avg_loss_train = total_loss_train / batch_nr
                 pbar.set_postfix(avg_loss_train=f"{avg_loss_train:.6f}")
-                # train_monitor.add_subepoch(batch_nr / n_batches, avg_loss_train) # train loss updates
-                # train_monitor.save_plot(self.session_path / "training_monitoring.png")
+                if frequent_monitor:
+                    train_monitor.add_subepoch(batch_nr / n_batches, avg_loss_train) # train loss updates
             
             train_accuracy = cnt_correct_train / len(train_data)
             test_accuracy, avg_loss_test = self._accuracy(test_data, batch_size)

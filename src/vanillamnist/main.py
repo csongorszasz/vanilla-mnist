@@ -82,7 +82,8 @@ def test_inference():
 @click.option("--learning-rate", type=float, required=True)
 @click.option("--shuffle", is_flag=True, default=False, help="Shuffle training data each epoch.")
 @click.option("--test", is_flag=True, default=False, help="Run with reduced dataset size.")
-def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, test):
+@click.option("--frequent-monitor", is_flag=True, default=False, help="Enable frequent train loss plot updates during training.")
+def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, test, frequent_monitor):
     session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
     session_path = MODELS_DIR / session_id
     session_path.mkdir(parents=True, exist_ok=True)
@@ -110,7 +111,8 @@ def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, t
             test_data[:reduced_size],
             n_epochs=n_epochs,
             batch_size=batch_size,
-            shuffle=shuffle
+            shuffle=shuffle,
+            frequent_monitor=frequent_monitor
         )
     else:
         net.train(
@@ -118,7 +120,8 @@ def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, t
             test_data,
             n_epochs=n_epochs,
             batch_size=batch_size,
-            shuffle=shuffle
+            shuffle=shuffle,
+            frequent_monitor=frequent_monitor
         )
     net.save_pickle()
 
