@@ -170,8 +170,8 @@ class LeNet1(Module):
                 total_loss_train += loss
                 avg_loss_train = total_loss_train / batch_nr
                 pbar.set_postfix(avg_loss_train=f"{avg_loss_train:.6f}")
-                train_monitor.add_subepoch(batch_nr / n_batches, avg_loss_train) # train loss updates
-                train_monitor.save_plot(self.session_path / "training_monitoring.png")
+                # train_monitor.add_subepoch(batch_nr / n_batches, avg_loss_train) # train loss updates
+                # train_monitor.save_plot(self.session_path / "training_monitoring.png")
             
             train_accuracy = cnt_correct_train / len(train_data)
             test_accuracy, avg_loss_test = self._accuracy(test_data, batch_size)
