@@ -1,0 +1,35 @@
+2025-12-16 10:30:55.147 | INFO     | vanillamnist:set:47 - network state set to: INIT
+2025-12-16 10:30:55.147 | INFO     | vanillamnist.nn.lenet1:init_weights:123 - weights initialized
+2025-12-16 10:30:55.147 | INFO     | vanillamnist:set:47 - network state set to: TRAIN
+2025-12-16 10:30:55.147 | INFO     | vanillamnist.nn.lenet1:train:158 - training parameters: {'n_epochs': 30, 'batch_size': 1, 'optimizer': 'StochasticGradientDescent', 'learning_rate': 0.003, 'shuffle': False, 'prev_model_name': 'N/A'}
+2025-12-16 10:49:07.000 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch=  1 || train_accuracy=85.26% | train_loss=0.100176 || test_accuracy= 91.80% | test_loss=0.056741
+2025-12-16 11:07:54.494 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch=  2 || train_accuracy=93.09% | train_loss=0.047955 || test_accuracy= 93.80% | test_loss=0.043586
+2025-12-16 11:26:19.240 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch=  3 || train_accuracy=94.25% | train_loss=0.039413 || test_accuracy= 94.25% | test_loss=0.039119
+2025-12-16 11:44:09.198 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch=  4 || train_accuracy=94.91% | train_loss=0.035028 || test_accuracy= 94.72% | test_loss=0.035950
+2025-12-16 12:01:58.657 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch=  5 || train_accuracy=95.32% | train_loss=0.032111 || test_accuracy= 95.17% | test_loss=0.033049
+2025-12-16 12:19:55.317 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch=  6 || train_accuracy=95.68% | train_loss=0.029893 || test_accuracy= 95.48% | test_loss=0.030638
+2025-12-16 12:37:45.253 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch=  7 || train_accuracy=96.00% | train_loss=0.028068 || test_accuracy= 95.77% | test_loss=0.028744
+2025-12-16 12:55:39.274 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch=  8 || train_accuracy=96.25% | train_loss=0.026549 || test_accuracy= 95.94% | test_loss=0.027350
+2025-12-16 13:13:34.720 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch=  9 || train_accuracy=96.45% | train_loss=0.025300 || test_accuracy= 96.12% | test_loss=0.026302
+2025-12-16 13:31:26.002 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 10 || train_accuracy=96.58% | train_loss=0.024274 || test_accuracy= 96.22% | test_loss=0.025486
+2025-12-16 13:49:16.075 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 11 || train_accuracy=96.71% | train_loss=0.023421 || test_accuracy= 96.33% | test_loss=0.024846
+2025-12-16 14:07:06.861 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 12 || train_accuracy=96.79% | train_loss=0.022697 || test_accuracy= 96.40% | test_loss=0.024328
+2025-12-16 14:24:57.509 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 13 || train_accuracy=96.88% | train_loss=0.022066 || test_accuracy= 96.45% | test_loss=0.023905
+2025-12-16 14:42:47.862 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 14 || train_accuracy=96.95% | train_loss=0.021494 || test_accuracy= 96.48% | test_loss=0.023560
+2025-12-16 15:00:37.523 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 15 || train_accuracy=97.04% | train_loss=0.020956 || test_accuracy= 96.55% | test_loss=0.023267
+2025-12-16 15:18:27.340 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 16 || train_accuracy=97.10% | train_loss=0.020456 || test_accuracy= 96.61% | test_loss=0.023019
+2025-12-16 15:36:18.304 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 17 || train_accuracy=97.16% | train_loss=0.019997 || test_accuracy= 96.63% | test_loss=0.022802
+2025-12-16 15:54:10.497 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 18 || train_accuracy=97.23% | train_loss=0.019571 || test_accuracy= 96.63% | test_loss=0.022603
+2025-12-16 16:12:22.582 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 19 || train_accuracy=97.32% | train_loss=0.019179 || test_accuracy= 96.62% | test_loss=0.022431
+2025-12-16 16:30:51.860 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 20 || train_accuracy=97.38% | train_loss=0.018826 || test_accuracy= 96.70% | test_loss=0.022282
+2025-12-16 16:49:34.208 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 21 || train_accuracy=97.42% | train_loss=0.018504 || test_accuracy= 96.71% | test_loss=0.022124
+2025-12-16 17:08:13.260 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 22 || train_accuracy=97.47% | train_loss=0.018206 || test_accuracy= 96.79% | test_loss=0.021958
+2025-12-16 17:26:50.396 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 23 || train_accuracy=97.52% | train_loss=0.017927 || test_accuracy= 96.81% | test_loss=0.021790
+2025-12-16 17:45:18.649 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 24 || train_accuracy=97.55% | train_loss=0.017662 || test_accuracy= 96.80% | test_loss=0.021612
+2025-12-16 18:03:10.766 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 25 || train_accuracy=97.59% | train_loss=0.017406 || test_accuracy= 96.83% | test_loss=0.021409
+2025-12-16 18:21:03.088 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 26 || train_accuracy=97.65% | train_loss=0.017157 || test_accuracy= 96.86% | test_loss=0.021205
+2025-12-16 18:38:51.849 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 27 || train_accuracy=97.69% | train_loss=0.016914 || test_accuracy= 96.89% | test_loss=0.021044
+2025-12-16 18:56:43.627 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 28 || train_accuracy=97.72% | train_loss=0.016682 || test_accuracy= 96.88% | test_loss=0.020927
+2025-12-16 19:14:34.307 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 29 || train_accuracy=97.76% | train_loss=0.016455 || test_accuracy= 96.87% | test_loss=0.020840
+2025-12-16 19:32:24.533 | INFO     | vanillamnist.nn.lenet1:train:183 - epoch= 30 || train_accuracy=97.81% | train_loss=0.016225 || test_accuracy= 96.87% | test_loss=0.020781
+2025-12-16 19:32:24.534 | INFO     | vanillamnist.nn.lenet1:save_pickle:402 - model saved to: models/20251216_103054/lenet1_20251216_103054_trainAccuracy0.978067_trainAvgLoss0.016225_testAccuracy0.968700_testAvgLoss0.020781.pkl
