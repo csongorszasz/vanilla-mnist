@@ -1,0 +1,8 @@
+{
+    "n_epochs": 20,
+    "batch_size": 1,
+    "optimizer": "StochasticGradientDescent",
+    "learning_rate": 0.0003,
+    "shuffle": false,
+    "prev_model_name": "lenet1_20251215_164820_trainAccuracy0.968683_trainAvgLoss0.021753_testAccuracy0.967900_testAvgLoss0.021736"
+}
