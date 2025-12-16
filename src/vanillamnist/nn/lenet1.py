@@ -27,14 +27,11 @@ class LeNet1(Module):
 
     INPUT_SHAPE = (16, 16, 1)
 
-    def __init__(self, weights_path=None, model_path=None, session_path=None):
-        self.session_path = session_path # path to directory where training info is saved
-        self.model_path = model_path
-        if self.model_path:
-            self.load_pickle()
-            return
-
+    def __init__(self, weights_path=None, session_path=None):
         super().__init__()
+
+        self.model_path = None
+        self.session_path = session_path # directory for training artifacts
 
         self.weights_path = weights_path
         self.weights_initialized = False
@@ -177,15 +174,17 @@ class LeNet1(Module):
             train_accuracy = cnt_correct_train / len(train_data)
             test_accuracy, avg_loss_test = self._accuracy(test_data, batch_size)
 
+            logger.info(f"epoch={epoch+1:3d} || train_accuracy={train_accuracy*100:.2f}% | train_loss={avg_loss_train:.6f} || test_accuracy= {test_accuracy*100:.2f}% | test_loss={avg_loss_test:.6f}")
+
             train_monitor.add_epoch(train_accuracy, test_accuracy, avg_loss_train, avg_loss_test) # all metrics update
             train_monitor.save_plot(self.session_path / "training_monitoring.png")
 
-            logger.info(f"epoch={epoch+1:3d} || train_accuracy={train_accuracy*100:.2f}% | train_loss={avg_loss_train:.6f} || test_accuracy= {test_accuracy*100:.2f}% | test_loss={avg_loss_test:.6f}")
+            self.metadata["trainAccuracy"] = train_accuracy
+            self.metadata["trainAvgLoss"] = avg_loss_train
+            self.metadata["testAccuracy"] = test_accuracy
+            self.metadata["testAvgLoss"] = avg_loss_test
+            self.save_pickle(epoch+1)
 
-        self.metadata["trainAccuracy"] = train_accuracy
-        self.metadata["trainAvgLoss"] = avg_loss_train
-        self.metadata["testAccuracy"] = test_accuracy
-        self.metadata["testAvgLoss"] = avg_loss_test
 
     def _process_train_batch(self, batch):
         """Processes a single training batch: forward pass, loss calculation, backward pass, weights update.
@@ -384,7 +383,7 @@ class LeNet1(Module):
     def output_shape_from_raw_input(self, x):
         raise NotImplementedError
     
-    def save_pickle(self):
+    def save_pickle(self, epochs):
         """Dumps the model to a pickle file in the predefined 'models' directory."""
         session_id = self.session_path.name
         metadata_str_list = []
@@ -395,25 +394,27 @@ class LeNet1(Module):
                 value_str = str(value)
             metadata_str_list.append(f"{key}{value_str}")
         metadata_str = "_".join(metadata_str_list)
-        model_name = f"lenet1_{session_id}_{metadata_str}.pkl"
+        model_name = f"lenet1_{session_id}_epochs{epochs}_{metadata_str}.pkl"
         path = self.session_path / model_name
         with open(path, 'wb') as f:
             pickle.dump(self, f)
         logger.info(f"model saved to: {path}")
 
-    def load_pickle(self):
-        with open(self.model_path, 'rb') as f:
+    @classmethod
+    def from_pickle(cls, model_path, session_path):
+        """
+        Args:
+            model_path (str or Path): Path to the pickle file containing the saved model.
+            session_path (str or Path): Path to the directory where training artifacts are saved.
+        """
+        with open(model_path, 'rb') as f:
             obj = pickle.load(f)
 
-        # preserve before overwriting
-        session_path = getattr(self, "session_path", None)
-        model_path = getattr(self, "model_path", None)
+        obj.model_path = model_path
+        obj.session_path = session_path
 
-        self.__dict__.update(obj.__dict__)
+        logger.info(f"loaded model from: {obj.model_path}")
+        logger.info(f"session path: {obj.session_path}")
 
-        # restore overwritten attributes
-        self.model_path = model_path
-        self.session_path = session_path
-
-        logger.info(f"loaded model from: {self.model_path}")
-        logger.info(f"session path: {self.session_path}")
+        return obj
+        

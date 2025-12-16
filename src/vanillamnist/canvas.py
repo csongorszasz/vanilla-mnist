@@ -66,7 +66,7 @@ class Canvas:
         button_frame.pack(fill=tk.X)
         tk.Button(button_frame, text='Clear', command=self.clear, bg='#1a1a1a', fg='white', borderwidth=0, highlightthickness=0).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
-        self.net = LeNet1(model_path=model_path or BEST_MODEL_PATH)
+        self.net = LeNet1.from_pickle(model_path=model_path or BEST_MODEL_PATH)
 
     def start_paint(self, event):
         # Remove instruction text on first draw

@@ -1,0 +1,10 @@
+2025-12-16 22:20:12.788 | INFO     | vanillamnist.nn.lenet1:from_pickle:416 - loaded model from: models/20251216_103054/lenet1_20251216_103054_trainAccuracy0.978067_trainAvgLoss0.016225_testAccuracy0.968700_testAvgLoss0.020781.pkl
+2025-12-16 22:20:12.788 | INFO     | vanillamnist.nn.lenet1:from_pickle:417 - session path: models/20251216_222012
+2025-12-16 22:20:12.788 | INFO     | vanillamnist:set:47 - network state set to: TRAIN
+2025-12-16 22:20:12.788 | INFO     | vanillamnist.nn.lenet1:train:155 - training parameters: {'n_epochs': 3, 'batch_size': 1, 'optimizer': 'StochasticGradientDescent', 'learning_rate': 0.003, 'shuffle': False, 'prev_model_name': 'lenet1_20251216_103054_trainAccuracy0.978067_trainAvgLoss0.016225_testAccuracy0.968700_testAvgLoss0.020781'}
+2025-12-16 22:39:17.427 | INFO     | vanillamnist.nn.lenet1:train:177 - epoch=  1 || train_accuracy=97.83% | train_loss=0.016016 || test_accuracy= 96.90% | test_loss=0.020743
+2025-12-16 22:39:17.855 | INFO     | vanillamnist.nn.lenet1:save_pickle:401 - model saved to: models/20251216_222012/lenet1_20251216_222012_epochs1_trainAccuracy0.978300_trainAvgLoss0.016016_testAccuracy0.969000_testAvgLoss0.020743.pkl
+2025-12-16 22:58:12.185 | INFO     | vanillamnist.nn.lenet1:train:177 - epoch=  2 || train_accuracy=97.84% | train_loss=0.015815 || test_accuracy= 96.89% | test_loss=0.020728
+2025-12-16 22:58:12.409 | INFO     | vanillamnist.nn.lenet1:save_pickle:401 - model saved to: models/20251216_222012/lenet1_20251216_222012_epochs2_trainAccuracy0.978450_trainAvgLoss0.015815_testAccuracy0.968900_testAvgLoss0.020728.pkl
+2025-12-16 23:17:06.895 | INFO     | vanillamnist.nn.lenet1:train:177 - epoch=  3 || train_accuracy=97.87% | train_loss=0.015624 || test_accuracy= 96.88% | test_loss=0.020716
+2025-12-16 23:17:07.137 | INFO     | vanillamnist.nn.lenet1:save_pickle:401 - model saved to: models/20251216_222012/lenet1_20251216_222012_epochs3_trainAccuracy0.978667_trainAvgLoss0.015624_testAccuracy0.968800_testAvgLoss0.020716.pkl

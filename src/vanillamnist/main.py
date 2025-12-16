@@ -95,9 +95,11 @@ def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, t
     train_data = dataset.load_dataset(dataset.splits_preprocessed["train"])
     test_data = dataset.load_dataset(dataset.splits_preprocessed["test"])
 
-    net = LeNet1(model_path=model_path, session_path=session_path)
     if not model_path:
+        net = LeNet1(session_path=session_path)
         net.init_weights() # random weights
+    else:
+        net = LeNet1.from_pickle(model_path=model_path, session_path=session_path)
     optimizers = {
         "sgd": StochasticGradientDescent(learning_rate)
     }
@@ -123,8 +125,7 @@ def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, t
             shuffle=shuffle,
             frequent_monitor=frequent_monitor
         )
-    net.save_pickle()
-
+            
 def _preprocess():
     """Preprocesses all data splits and saves them for later use."""
     for split in dataset.splits:
