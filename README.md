@@ -43,9 +43,9 @@ Despite my attempts, I only managed to reach 2.9% test error (97.1% accuracy). S
 
 ### Bibliography
 
-1. Y. LeCun et al., "Backpropagation Applied to Handwritten Zip Code Recognition," in Neural Computation, vol. 1, no. 4, pp. 541-551, Dec. 1989, doi: 10.1162/neco.1989.1.4.541.
+1. Y. LeCun et al., "Backpropagation Applied to Handwritten Zip Code Recognition," in Neural Computation, vol. 1, no. 4, pp. 541-551, Dec. 1989, doi: 10.1162/neco.1989.1.4.541. [http://yann.lecun.com/exdb/publis/pdf/lecun-89e.pdf]
 
    - introduces the first end-to-end convolutional neural network (later named LeNet-1)
 
-2. Y. LeCun, L. Bottou, Y. Bengio and P. Haffner, "Gradient-based learning applied to document recognition," in Proceedings of the IEEE, vol. 86, no. 11, pp. 2278-2324, Nov. 1998, doi: 10.1109/5.726791.
+2. Y. LeCun, L. Bottou, Y. Bengio and P. Haffner, "Gradient-based learning applied to document recognition," in Proceedings of the IEEE, vol. 86, no. 11, pp. 2278-2324, Nov. 1998, doi: 10.1109/5.726791. [http://yann.lecun.com/exdb/publis/pdf/lecun-01a.pdf]
    - presents test error scores from training LeNet-1 on MNIST
