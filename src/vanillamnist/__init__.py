@@ -30,7 +30,7 @@ MODELS_DIR = Path("models")
 if not MODELS_DIR.exists():
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
 
-BEST_MODEL_PATH = MODELS_DIR / "20251216_222012/lenet1_20251216_222012_epochs3_trainAccuracy0.978667_trainAvgLoss0.015624_testAccuracy0.968800_testAvgLoss0.020716.pkl"
+BEST_MODEL_PATH = MODELS_DIR / "20251217_170057/lenet1_20251217_170057_epochs56_trainAccuracy0.988983_trainAvgLoss0.008356_testAccuracy0.970600_testAvgLoss0.019397.pkl"
 
 class State(Enum):
     COUNT = 0

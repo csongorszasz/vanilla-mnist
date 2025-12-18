@@ -401,11 +401,11 @@ class LeNet1(Module):
         logger.info(f"model saved to: {path}")
 
     @classmethod
-    def from_pickle(cls, model_path, session_path):
+    def from_pickle(cls, model_path, session_path=None):
         """
         Args:
             model_path (str or Path): Path to the pickle file containing the saved model.
-            session_path (str or Path): Path to the directory where training artifacts are saved.
+            session_path (Path, optional): Path to the directory where training artifacts are saved.
         """
         with open(model_path, 'rb') as f:
             obj = pickle.load(f)

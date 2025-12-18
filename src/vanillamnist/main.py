@@ -11,7 +11,7 @@ from loguru import logger
 import sys
 from tqdm import tqdm
 from vanillamnist.nn.optimizer import StochasticGradientDescent
-from vanillamnist import MODELS_DIR
+from vanillamnist import MODELS_DIR, BEST_MODEL_PATH
 from datetime import datetime
 from .canvas import Canvas
 
@@ -58,13 +58,18 @@ def _load_random_sample():
 def inspectrand():
     _load_random_sample()
 
-@main.command(help="Run inference on a random sample from the dataset.")
+@main.command(help="Run inference on a random sample from the dataset using the best available model.")
 def test_inference():
     img_pil, label = _load_random_sample()
     img_preprocessed = LeNet1.preprocess(img_pil)
     img_pil.close()
-    net = LeNet1()
-    net.init_weights()
+    if BEST_MODEL_PATH and BEST_MODEL_PATH.exists():
+        net = LeNet1.from_pickle(BEST_MODEL_PATH)
+        click.echo(f"Loaded model from: {BEST_MODEL_PATH}")
+    else:
+        net = LeNet1()
+        net.init_weights()
+        click.echo("No pretrained model found, using random weights.")
     out = net.inference(img_preprocessed)
     click.echo("Network output activations:\n--")
     click.echo("\n".join(f"{i} : {float(activation):.6f}" for i, activation in enumerate(out)))
