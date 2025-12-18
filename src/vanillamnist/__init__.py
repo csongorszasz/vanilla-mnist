@@ -24,6 +24,10 @@ from loguru import logger
 from pathlib import Path
 import json
 import matplotlib.pyplot as plt
+import numpy as np
+
+# reproducibility
+np.random.seed(42)
 
 # saved models
 MODELS_DIR = Path("models")

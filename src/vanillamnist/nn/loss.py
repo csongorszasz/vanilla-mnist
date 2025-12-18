@@ -26,5 +26,5 @@ class MeanSquaredError(Loss):
 
     def grad(self, prediction, ground_truth):
         logger.debug(f"prediction.shape={prediction.shape}  ground_truth.shape={ground_truth.shape}")
-        return 2 * (prediction - ground_truth) / prediction.shape[0]
+        return 2 * (prediction - ground_truth)
 
