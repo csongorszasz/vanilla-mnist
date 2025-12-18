@@ -21,6 +21,18 @@ logger.add(sys.stdout, level="INFO")
 
 @click.group()
 def main():
+    """Digit classification.
+    
+    The implemented model architecture is the LeNet-1 convolutional neural network (1989),
+    trained on the MNIST dataset, consisting of 50000 train and 10000 test images.
+
+    Note for drawing mode:
+
+        You may encounter incorrect classifications for seemingly obvious cases,
+        which may stem from the underrepresentedness of particular writing styles
+        in the training set. However, the model is capable of recognizing patterns
+        in fragmented or noisy images which shows its generalization ability.
+    """
     pass
 
 def _load_random_sample():
@@ -54,12 +66,12 @@ def _load_random_sample():
 
     return img_pil, label
 
-@main.command(help="Inspect a randomly selected datapoint from the dataset.")
-def inspectrand():
-    _load_random_sample()
-
-@main.command(help="Run inference on a random sample from the dataset using the best available model.")
-def test_inference():
+@main.command()
+def rand():
+    """Run inference on a random image.
+    
+    Selects a random datapoint from the dataset and predicts the digit it represents using the best available model.
+    """
     img_pil, label = _load_random_sample()
     img_preprocessed = LeNet1.preprocess(img_pil)
     img_pil.close()
@@ -89,6 +101,7 @@ def test_inference():
 @click.option("--test", is_flag=True, default=False, help="Run with reduced dataset size.")
 @click.option("--frequent-monitor", is_flag=True, default=False, help="Enable frequent train loss plot updates during training.")
 def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, test, frequent_monitor):
+    """Train a LeNet-1 model on the MNIST dataset."""
     session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
     session_path = MODELS_DIR / session_id
     session_path.mkdir(parents=True, exist_ok=True)
@@ -157,11 +170,7 @@ def _preprocess():
               default=None)
 @click.option("--debug", is_flag=True, default=False, help="Enable debug mode. Displays the preprocessed image.")
 def draw(model_path, debug):
-    """Interactive GUI for drawing digits and running real-time model inference.
-    
-    Displays a canvas where users can draw a digit, with live inference results
-    including predicted class and output activations.
-    """
+    """Draw on a canvas and see how the model reacts."""
     root = tk.Tk()
     root.title("LeNet-1")
     app = Canvas(root, model_path=model_path, debug=debug)

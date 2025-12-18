@@ -414,7 +414,7 @@ class LeNet1(Module):
         obj.session_path = session_path
 
         logger.info(f"loaded model from: {obj.model_path}")
-        logger.info(f"session path: {obj.session_path}")
+        logger.info(f"training session path: {obj.session_path}")
 
         return obj
         
