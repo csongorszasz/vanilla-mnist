@@ -58,11 +58,14 @@ class LeNet1(Module):
 
         # versioning metadata
         self.metadata = {
+            "epochs": 0,
             "trainAccuracy": 0.,
             "trainAvgLoss": 0.,
             "testAccuracy": 0.,
             "testAvgLoss": 0.
         }
+
+        self.train_monitor = None
 
     def __repr__(self):
         return "LeNet1()"
@@ -130,8 +133,8 @@ class LeNet1(Module):
         """The training loop.
 
         Args:
-            train_data (pd.DataFrame): training dataset
-            test_data (pd.DataFrame): testing dataset
+            train_data (tuple(numpy.ndarray, numpy.ndarray)): training dataset
+            test_data (tuple(numpy.ndarray, numpy.ndarray)): testing dataset
             n_epochs (int): number of epochs to train for
             batch_size (int): size of each training batch
             shuffle (bool): whether to shuffle training data each epoch
@@ -154,11 +157,16 @@ class LeNet1(Module):
         training_params.save_json(self.session_path / "training_parameters.json")
         logger.info(f"training parameters: {training_params.to_dict()}")
 
-        train_monitor = TrainingMonitoring(frequent_monitor)
+        if not self.train_monitor:
+            self.train_monitor = TrainingMonitoring(frequent_monitor)
 
-        n_batches = len(train_data) // batch_size
-        for epoch in range(n_epochs):
-            shuffled_train_data = train_data.sample(frac=1).reset_index(drop=True) if shuffle else train_data
+        n_batches = len(train_data[0]) // batch_size
+        for epoch in range(self.metadata["epochs"], self.metadata["epochs"] + n_epochs):
+            shuffled_train_data = train_data
+            if shuffle:
+                indices = np.arange(len(train_data[0]))
+                np.random.shuffle(indices)
+                shuffled_train_data = (train_data[0][indices], train_data[1][indices])
             cnt_correct_train = 0
             total_loss_train = 0.0
             pbar = tqdm(load_batch(shuffled_train_data, batch_size), total=n_batches, desc=f"Epoch {epoch+1}")
@@ -169,68 +177,67 @@ class LeNet1(Module):
                 avg_loss_train = total_loss_train / batch_nr
                 pbar.set_postfix(avg_loss_train=f"{avg_loss_train:.6f}")
                 if frequent_monitor:
-                    train_monitor.add_subepoch(batch_nr / n_batches, avg_loss_train) # train loss updates
+                    self.train_monitor.add_subepoch(batch_nr / n_batches, avg_loss_train) # train loss updates
             
-            train_accuracy = cnt_correct_train / len(train_data)
+            train_accuracy = cnt_correct_train / len(train_data[0])
             test_accuracy, avg_loss_test = self._accuracy(test_data, batch_size)
 
             logger.info(f"epoch={epoch+1:3d} || train_accuracy={train_accuracy*100:.2f}% | train_loss={avg_loss_train:.6f} || test_accuracy= {test_accuracy*100:.2f}% | test_loss={avg_loss_test:.6f}")
 
-            train_monitor.add_epoch(train_accuracy, test_accuracy, avg_loss_train, avg_loss_test) # all metrics update
-            train_monitor.save_plot(self.session_path / "training_monitoring.png")
+            self.train_monitor.add_epoch(train_accuracy, test_accuracy, avg_loss_train, avg_loss_test) # all metrics update
+            self.train_monitor.save_plot(self.session_path / "training_monitoring.png")
 
+            self.metadata["epochs"] = epoch + 1
             self.metadata["trainAccuracy"] = train_accuracy
             self.metadata["trainAvgLoss"] = avg_loss_train
             self.metadata["testAccuracy"] = test_accuracy
             self.metadata["testAvgLoss"] = avg_loss_test
-            self.save_pickle(epoch+1)
+            self.save_pickle()
 
 
     def _process_train_batch(self, batch):
         """Processes a single training batch: forward pass, loss calculation, backward pass, weights update.
         
         Args:
-            batch (pd.DataFrame): training samples
+            batch (tuple(ndarray, ndarray)): numpy arrays of images and labels
 
         Returns:
             tuple: (number of correct predictions in the batch, mean loss over the batch)
         """
         cnt_correct = 0
         total_loss = 0
-        for _, sample in batch.iterrows(): # row index is omitted
-            img, lbl = sample.image, sample.label
+        for img, lbl in zip(batch[0], batch[1]):
             out, loss_, loss_grad = self.forward(img, lbl)
             total_loss += loss_
             predicted_label = np.argmax(out)
             cnt_correct += (predicted_label == lbl)
             self.backward(loss_grad)
             self.update(self.optimizer_)
-        return cnt_correct, total_loss / len(batch)
+        return cnt_correct, total_loss / len(batch[0])
     
     def _process_test_batch(self, batch):
         """Processes a single testing batch: forward pass and accuracy calculation.
         
         Args:
-            batch (pd.DataFrame): testing samples
+            batch (tuple(ndarray, ndarray)): numpy arrays of images and labels
 
         Returns:
             tuple: (number of correct predictions in the batch, mean loss over the batch)
         """
         cnt_correct = 0
         total_loss = 0
-        for _, sample in batch.iterrows(): # row index is omitted
-            img, lbl = sample.image, sample.label
+        for img, lbl in zip(batch[0], batch[1]):
             out, loss_, _ = self.forward(img, lbl)
             total_loss += loss_
             predicted_label = np.argmax(out)
             cnt_correct += (predicted_label == lbl)
-        return cnt_correct, total_loss / len(batch)
+        return cnt_correct, total_loss / len(batch[0])
 
     def _accuracy(self, test_data, batch_size):
         """Calculates network inference accuracy on a given test dataset.
         
         Args:
-            test_data (pd.DataFrame): testing dataset
+            test_data (tuple(np.ndarray, np.ndarray)): numpy arrays of images and labels
             batch_size (int): size of each testing batch
 
         Returns:
@@ -238,10 +245,10 @@ class LeNet1(Module):
         """
         accuracy = 0.0
         total_loss = 0.0
-        n_batches = len(test_data) // batch_size
+        n_batches = len(test_data[0]) // batch_size
         for batch in tqdm(load_batch(test_data, batch_size=batch_size), total=n_batches, desc="Evaluating on test set"):
             cnt_correct, loss_ = self._process_test_batch(batch)
-            accuracy += cnt_correct / len(test_data)
+            accuracy += cnt_correct / len(test_data[0])
             total_loss += loss_
         return accuracy, total_loss / n_batches
 
@@ -383,7 +390,7 @@ class LeNet1(Module):
     def output_shape_from_raw_input(self, x):
         raise NotImplementedError
     
-    def save_pickle(self, epochs):
+    def save_pickle(self):
         """Dumps the model to a pickle file in the predefined 'models' directory."""
         session_id = self.session_path.name
         metadata_str_list = []
@@ -394,7 +401,7 @@ class LeNet1(Module):
                 value_str = str(value)
             metadata_str_list.append(f"{key}{value_str}")
         metadata_str = "_".join(metadata_str_list)
-        model_name = f"lenet1_{session_id}_epochs{epochs}_{metadata_str}.pkl"
+        model_name = f"lenet1_{session_id}_{metadata_str}.pkl"
         path = self.session_path / model_name
         with open(path, 'wb') as f:
             pickle.dump(self, f)

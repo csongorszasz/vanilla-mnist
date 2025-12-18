@@ -148,20 +148,19 @@ def _preprocess():
     """Preprocesses all data splits and saves them for later use."""
     for split in dataset.splits:
         df_input = pd.read_parquet(dataset.splits[split])
-        data_preprocessed = []
+        images = []
+        labels = []
         for _, row in tqdm(df_input.iterrows(), total=df_input.shape[0], desc=f"Preprocessing {split} set"):
             img_bytes = row.image["bytes"]
             label = row.label
             img_pil = Image.open(BytesIO(img_bytes))
             img_preprocessed = LeNet1.preprocess(img_pil)
-            data_preprocessed.append({
-                "image": img_preprocessed.flatten(),
-                "label": label
-            })
+            images.append(img_preprocessed)
+            labels.append(label)
             img_pil.close()
-        df_preprocessed = pd.DataFrame(data_preprocessed)
-        df_preprocessed.to_parquet(dataset.splits_preprocessed[split])
-        click.echo(f"Saved to: {dataset.splits_preprocessed[split]}")
+        out_path = dataset.splits_preprocessed[split]
+        np.savez_compressed(out_path, images=np.array(images), labels=np.array(labels))
+        click.echo(f"Saved to: {out_path}")
 
 @main.command()
 @click.option("--model-path", 

@@ -1,5 +1,5 @@
 from pathlib import Path
-import pandas as pd
+import numpy as np
 
 DATA_DIR = Path("mnist")
 splits = {
@@ -7,20 +7,20 @@ splits = {
     "test":  DATA_DIR / "test-00000-of-00001.parquet"
 }
 splits_preprocessed = {
-    "train": DATA_DIR / "train_preprocessed.parquet",
-    "test":  DATA_DIR / "test_preprocessed.parquet"
+    "train": DATA_DIR / "train_preprocessed.npz",
+    "test":  DATA_DIR / "test_preprocessed.npz"
 }
 
 def load_dataset(path):
-    """Returns a Pandas DataFrame object."""
-    return pd.read_parquet(path)
+    """Returns images and labels as numpy arrays."""
+    data = np.load(path)
+    return data['images'], data['labels']
 
-def load_batch(data, batch_size):
-    """Yields Pandas DataFrame objects which are subsets of the input dataset."""
-    for i in range(0, len(data), batch_size):
-        batch = data[i:i + batch_size]
-        batch.loc[:, "image"] = batch["image"].map(deflatten_image)
-        yield batch
-
-def deflatten_image(img):
-    return img.reshape(16, 16, 1)
+def load_batch(dataset, batch_size):
+    """Yields batches of images and labels."""
+    images, labels = dataset
+    n_samples = len(images)
+    for i in range(0, n_samples, batch_size):
+        batch_images = images[i:i+batch_size]
+        batch_labels = labels[i:i+batch_size]
+        yield batch_images, batch_labels
