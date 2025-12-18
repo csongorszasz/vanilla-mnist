@@ -155,7 +155,8 @@ def _preprocess():
               type=click.Path(), 
               help="Path to .pkl file. If not specified, the best available model is loaded.", 
               default=None)
-def draw(model_path):
+@click.option("--debug", is_flag=True, default=False, help="Enable debug mode. Displays the preprocessed image.")
+def draw(model_path, debug):
     """Interactive GUI for drawing digits and running real-time model inference.
     
     Displays a canvas where users can draw a digit, with live inference results
@@ -163,7 +164,7 @@ def draw(model_path):
     """
     root = tk.Tk()
     root.title("LeNet-1")
-    app = Canvas(root, model_path=model_path)
+    app = Canvas(root, model_path=model_path, debug=debug)
     root.mainloop()
 
 if __name__ == "__main__":
