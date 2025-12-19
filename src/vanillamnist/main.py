@@ -127,8 +127,8 @@ def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, t
     if test:
         reduced_size = 10
         net.train(
-            train_data[:reduced_size],
-            test_data[:reduced_size],
+            (train_data[0][:reduced_size], train_data[1][:reduced_size]),
+            (test_data[0][:reduced_size], test_data[1][:reduced_size]),
             n_epochs=n_epochs,
             batch_size=batch_size,
             shuffle=shuffle,
