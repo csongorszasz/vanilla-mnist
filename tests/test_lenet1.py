@@ -95,24 +95,39 @@ class TestLeNet1Forward:
         output = new_model.inference(dummy_input)
 
         assert output.shape == (10,)
-
-    def test_loss_calculation(self, new_model):
-        new_model.init_weights()
-        dummy_input = np.random.rand(16, 16, 1)
-        output = new_model.inference(dummy_input)
-
-        target = np.zeros((10, 1))
-        target[3, 0] = 1.0  # suppose the correct class is '3'
+        
+class TestLenet1Backward:
+    def test_loss_calculation(self):
+        output_activations = np.array([9, 8, 7, 6, 5, 4, 3, 2, 1, 0])
+        target = -np.ones((10))
+        target[2] = 1.0  # suppose the correct class is '2'
 
         mse_loss = loss.MeanSquaredError()
-        loss_value = mse_loss.eval(output, target)
-        
-        logger.debug(f"output_activations={output.flatten()}")
+        loss_value = mse_loss.eval(output_activations, target)
+        loss_grad = mse_loss.grad(output_activations, target)
+
         logger.debug(f"MSEloss={loss_value}")
+        logger.debug(f"MSEloss_grad={loss_grad}")
         
-        assert isinstance(loss_value, float)
-        assert loss_value >= 0.0
-        
+        """
+        MSE = 1/10 * ( (9-(-1))^2 + (8-(-1))^2 + (7-1)^2 + (6-(-1))^2 + ... + (0-(-1))^2 )
+            = 1/10 * ( 100 + 81 + 36 + 49 + 36 + 25 + 16 + 9 + 4 + 1 )
+            = 1/10 * 357
+            = 35.7
+        d(MSE)/dx_0 = 2/10 * (9 - -1)
+        d(MSE)/dx_1 = 2/10 * (8 - -1)
+        d(MSE)/dx_2 = 2/10 * (7 - 1)
+        d(MSE)/dx_3 = 2/10 * (6 - -1)
+        d(MSE)/dx_4 = 2/10 * (5 - -1)
+        d(MSE)/dx_5 = 2/10 * (4 - -1)
+        d(MSE)/dx_6 = 2/10 * (3 - -1)
+        d(MSE)/dx_7 = 2/10 * (2 - -1)
+        d(MSE)/dx_8 = 2/10 * (1 - -1)
+        d(MSE)/dx_9 = 2/10 * (0 - -1)
+        """
+        assert np.allclose([loss_value], [35.7])
+        assert np.allclose(loss_grad, [2.0, 1.8, 1.2, 1.4, 1.2, 1.0, 0.8, 0.6, 0.4, 0.2])
+
 class TestLenet1ForwardBackward:
     @pytest.fixture(autouse=True)
     def reset_random_seed(self):
@@ -124,20 +139,22 @@ class TestLenet1ForwardBackward:
         return LeNet1()
 
     @pytest.fixture
-    def random_train_data_dataframe(self):
-        data = []
+    def random_train_data(self):
+        images = []
+        labels = []
         for _ in range(100):
-            img = np.random.rand(16, 16, 1).flatten()
+            img = np.random.rand(16, 16, 1)
             label = np.random.randint(0, 10)
-            data.append({"image": img, "label": label})
-        return pd.DataFrame(data)
-    
+            images.append(img)
+            labels.append(label)
+        return (np.array(images), np.array(labels))
+
     @pytest.mark.parametrize("batch_size", [1, 5, 10])
-    def test_process_train_batch(self, new_model, random_train_data_dataframe, batch_size):
+    def test_process_train_batch(self, new_model, random_train_data, batch_size):
         new_model.init_weights()
 
         NetworkStateManager.set(State.TRAIN)
-        batch = next(load_batch(random_train_data_dataframe, batch_size))
+        batch = next(load_batch(random_train_data, batch_size))
 
         _, loss_ = new_model._process_train_batch(batch)
 
