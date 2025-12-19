@@ -14,6 +14,7 @@ from vanillamnist.nn.optimizer import StochasticGradientDescent
 from vanillamnist import MODELS_DIR, BEST_MODEL_PATH
 from datetime import datetime
 from .canvas import Canvas
+import copy
 
 # Set log level
 logger.remove()
@@ -93,14 +94,15 @@ def rand():
 
 @main.command()
 @click.option("--model-path", type=click.Path(), help="Path to load a model from.", default=None)
-@click.option("--n-epochs", type=int, required=True)
-@click.option("--batch-size", type=int, required=True)
+@click.option("--n-epochs", type=int, default=1000, help="Number of training epochs. Force stop with Ctrl+C.")
+@click.option("--batch-size", type=int, default=1)
 @click.option("--optimizer", type=click.Choice(["sgd"]), default="sgd")
-@click.option("--learning-rate", type=float, required=True)
+@click.option("--learning-rate", type=float, default=0.01)
+@click.option("--hypersweep", is_flag=True, default=False, help="Perform hyperparameter sweep over learning rates.")
 @click.option("--shuffle", is_flag=True, default=False, help="Shuffle training data each epoch.")
 @click.option("--test", is_flag=True, default=False, help="Run with reduced dataset size.")
 @click.option("--frequent-monitor", is_flag=True, default=False, help="Enable frequent train loss plot updates during training.")
-def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, test, frequent_monitor):
+def train(model_path, n_epochs, batch_size, optimizer, learning_rate, hypersweep, shuffle, test, frequent_monitor):
     """Train a LeNet-1 model on the MNIST dataset."""
     session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
     session_path = MODELS_DIR / session_id
@@ -122,6 +124,9 @@ def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, t
         "sgd": StochasticGradientDescent(learning_rate)
     }
     net.optimizer_ = optimizers[optimizer]
+    if hypersweep:
+        _hypersweep(net, train_data, test_data)
+        return
     
     # start the training loop
     if test:
@@ -143,7 +148,33 @@ def train(model_path, n_epochs, batch_size, optimizer, learning_rate, shuffle, t
             shuffle=shuffle,
             frequent_monitor=frequent_monitor
         )
-            
+
+def _hypersweep(net, train_data, test_data):
+    learning_rates = np.linspace(0.01, 0.2, num=10)
+    subset_size = 1000
+    train_data_sub = (train_data[0][:subset_size], train_data[1][:subset_size])
+    test_data_sub = (test_data[0][:subset_size], test_data[1][:subset_size])
+    results = {}
+    initial_state = copy.deepcopy(net)
+    for lr in learning_rates:
+        click.echo(f"current learning rate: {lr}")
+        net = copy.deepcopy(initial_state)
+        net.optimizer_.learning_rate = lr
+        net.train(
+            train_data_sub,
+            test_data_sub,
+            n_epochs=5,
+            batch_size=1,
+            shuffle=False,
+            frequent_monitor=False
+        )
+        test_acc, _ = net._accuracy(test_data_sub, 1)
+        results[lr] = test_acc
+        click.echo(f"test accuracy: {test_acc:.3f}")
+    click.echo("\nHyperparameter sweep results:")
+    for lr, acc in sorted(results.items()):
+        click.echo(f"  Learning rate: {lr:7.4f} => Test accuracy: {acc:.4f}")    
+
 def _preprocess():
     """Preprocesses all data splits and saves them for later use."""
     for split in dataset.splits:
