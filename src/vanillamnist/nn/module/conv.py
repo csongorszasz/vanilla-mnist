@@ -61,18 +61,89 @@ class Conv(Module):
             return padded
         return x
 
+    def _im2col(self, x):
+        """Convert image to column matrix for efficient convolution via matrix multiplication.
+        
+        Args:
+            x: Input tensor of shape (H, W, C)
+            
+        Returns:
+            Column matrix of shape (kernel_h * kernel_w * input_channels, num_patches)
+            where num_patches = out_h * out_w
+        """
+        H, W, C = x.shape
+        out_h = (H - self.kernel_height) // self.stride + 1
+        out_w = (W - self.kernel_width) // self.stride + 1
+        
+        # Preallocate the column matrix
+        cols = np.zeros((self.kernel_height * self.kernel_width * len(self.input_indices), out_h * out_w))
+        
+        col_idx = 0
+        for i in range(0, H - self.kernel_height + 1, self.stride):
+            for j in range(0, W - self.kernel_width + 1, self.stride):
+                # Extract patch for all input_indices channels
+                patch = x[i:i+self.kernel_height, j:j+self.kernel_width, self.input_indices]
+                # Flatten and store
+                cols[:, col_idx] = patch.ravel()
+                col_idx += 1
+        
+        return cols
+
+    def _col2im(self, cols, x_shape):
+        """Convert column matrix back to image format for backward pass.
+        
+        Args:
+            cols: Column matrix of shape (kernel_h * kernel_w * input_channels, num_patches)
+            x_shape: Original input shape (H, W, C)
+            
+        Returns:
+            Gradient w.r.t. input of shape (H, W, C)
+        """
+        H, W, C = x_shape
+        out_h = (H - self.kernel_height) // self.stride + 1
+        out_w = (W - self.kernel_width) // self.stride + 1
+        
+        grad_x = np.zeros(x_shape)
+        col_idx = 0
+        
+        for i in range(0, H - self.kernel_height + 1, self.stride):
+            for j in range(0, W - self.kernel_width + 1, self.stride):
+                # Reshape column back to patch
+                patch = cols[:, col_idx].reshape(self.kernel_height, self.kernel_width, len(self.input_indices))
+                # Add to gradient (accumulate for overlapping regions)
+                for idx, channel_in_index in enumerate(self.input_indices):
+                    grad_x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] += patch[:, :, idx]
+                col_idx += 1
+        
+        return grad_x
+
     def _compute_output(self, x):
-        out = np.zeros(self.output_shape_from_padded_input(x))
-        logger.debug(f"out_shape={out.shape}")
-        for channel_out in range(out.shape[2]):
-            for channel_in_index in self.input_indices:
-                kernel = self.weights[:, :, channel_out]
-                # slide the kernel over the input
-                for i in range(0, x.shape[0] - self.kernel_height + 1, self.stride):
-                    for j in range(0, x.shape[1] - self.kernel_width + 1, self.stride):
-                        # accumulation: 2D cross-correlation between input patch and kernel
-                        out[i//self.stride, j//self.stride, channel_out] += (x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] * kernel).sum()
+        """Compute output using optimized im2col approach."""
+        out_h, out_w, _ = self.output_shape_from_padded_input(x)
+        
+        # Convert input to column matrix
+        cols = self._im2col(x)  # Shape: (k_h * k_w * in_ch, num_patches)
+        
+        # Reshape weights for matrix multiplication
+        # weights shape: (k_h, k_w, out_ch) -> (k_h * k_w * in_ch, out_ch)
+        w_row = self.weights.reshape(-1, self.output_channels)  # (k_h * k_w, out_ch)
+        
+        # For sparse connectivity, we need to tile weights appropriately
+        if len(self.input_indices) < x.shape[2]:
+            # Expand weights to match input_indices
+            w_row = np.tile(w_row, (len(self.input_indices), 1))
+        
+        # Matrix multiplication: (k_h*k_w*in_ch, out_ch).T @ (k_h*k_w*in_ch, num_patches)
+        # Result: (out_ch, num_patches)
+        out = w_row.T @ cols
+        
+        # Reshape to output format
+        out = out.T.reshape(out_h, out_w, self.output_channels)
+        
+        # Add bias
         out += self.bias
+        
+        logger.debug(f"out_shape={out.shape}")
         return out
 
     def _forward_inference(self, x, y=None):      
@@ -84,16 +155,42 @@ class Conv(Module):
         return self._compute_output(self.x)
 
     def _backward(self, gradient):
-        grad_in = np.zeros(self.x.shape) # gradient of loss w.r.t the input
-        self.grad_weights = np.zeros_like(self.weights)
-        self.grad_bias = np.zeros_like(self.bias)
-        for channel_out in range(self.output_channels):
-            for channel_in_index in self.input_indices:
-                for i in range(0, self.x.shape[0] - self.kernel_height + 1, self.stride):
-                    for j in range(0, self.x.shape[1] - self.kernel_width + 1, self.stride):
-                        grad_in[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index] += gradient[i//self.stride, j//self.stride, channel_out] * self.weights[:, :, channel_out]
-                        self.grad_weights[:, :, channel_out] += gradient[i//self.stride, j//self.stride, channel_out] * self.x[i:i+self.kernel_height, j:j+self.kernel_width, channel_in_index]
+        """Compute gradients using optimized im2col approach."""
+        out_h, out_w, _ = gradient.shape
+        
+        # Convert input to column matrix (reuse from forward pass)
+        cols = self._im2col(self.x)  # Shape: (k_h * k_w * in_ch, num_patches)
+        
+        # Reshape gradient to column format
+        grad_cols = gradient.reshape(-1, self.output_channels).T  # (out_ch, num_patches)
+        
+        # Compute weight gradient
+        # grad_w = cols @ grad_cols.T
+        # Shape: (k_h * k_w * in_ch, out_ch)
+        grad_w = cols @ grad_cols.T
+        
+        # Reshape weight gradient back to original shape
+        if len(self.input_indices) < self.x.shape[2]:
+            # For sparse connectivity, sum over the tiled dimension
+            grad_w_reshaped = grad_w.reshape(len(self.input_indices), self.kernel_height, self.kernel_width, self.output_channels)
+            self.grad_weights = grad_w_reshaped.sum(axis=0)
+        else:
+            self.grad_weights = grad_w.reshape(self.kernel_height, self.kernel_width, self.output_channels)
+        
+        # Compute input gradient
+        # grad_cols_in = w.T @ grad_cols
+        w_row = self.weights.reshape(-1, self.output_channels)
+        if len(self.input_indices) < self.x.shape[2]:
+            w_row = np.tile(w_row, (len(self.input_indices), 1))
+        
+        grad_cols_in = w_row @ grad_cols  # (k_h * k_w * in_ch, num_patches)
+        
+        # Convert column gradient back to image format
+        grad_in = self._col2im(grad_cols_in, self.x.shape)
+        
+        # Bias gradient
         self.grad_bias = gradient
+        
         return self.without_padding(grad_in)
                         
     def update(self, optimizer_):
