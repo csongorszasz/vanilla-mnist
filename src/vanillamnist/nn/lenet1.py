@@ -310,7 +310,7 @@ class LeNet1(Module):
         h2 = self.tanh.apply(h2)
 
         # hidden layer number 3
-        h3 = self.fc1.forward(h2.flatten())
+        h3 = self.fc1.forward(h2.reshape(-1))
         h3 = self.tanh.apply(h3)
 
         # output layer
@@ -337,7 +337,7 @@ class LeNet1(Module):
         self.h2_act = self.tanh.apply(self.h2)
 
         # hidden layer number 3
-        self.h3 = self.fc1.forward(self.h2_act.flatten())
+        self.h3 = self.fc1.forward(self.h2_act.reshape(-1))
         self.h3_act = self.tanh.apply(self.h3)
 
         # output layer
@@ -357,21 +357,21 @@ class LeNet1(Module):
     def _backward(self, gradient):
         # `gradient` argument is the gradient of the loss w.r.t output layer activations
 
-        g_out = gradient @ np.diag(self.tanh.grad(self.out)) # gradient of loss w.r.t output layer pre-activations
+        g_out = gradient * self.tanh.grad(self.out) # gradient of loss w.r.t output layer pre-activations
 
         g_h3_act = self.fc2.backward(g_out)
-        g_h3 = g_h3_act @ np.diag(self.tanh.grad(self.h3))
+        g_h3 = g_h3_act * self.tanh.grad(self.h3)
 
         g_h2_act = self.fc1.backward(g_h3)
-        g_h2 = g_h2_act @ np.diag(self.tanh.grad(self.h2.flatten()))
+        g_h2_act = g_h2_act.reshape(self.h2.shape)  # reshape to feature map dimensions
+        g_h2 = g_h2_act * self.tanh.grad(self.h2)
 
-        g_h2 = g_h2.reshape(self.h2.shape)  # reshape to feature map dimensions
         g_h1_act = (
             self.conv2_1.backward(g_h2[:, :, 0:4])
             + self.conv2_2.backward(g_h2[:, :, 4:8])
             + self.conv2_3.backward(g_h2[:, :, 8:12])
         )
-        g_h1 = g_h1_act * self.tanh.grad(self.h1.flatten()).reshape(self.h1_act.shape)
+        g_h1 = g_h1_act * self.tanh.grad(self.h1)
 
         g_input = self.conv1.backward(g_h1)
         logger.debug(f"g_input.shape={g_input.shape}")
