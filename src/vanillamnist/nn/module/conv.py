@@ -48,7 +48,7 @@ class Conv(Module):
         out_shape = self.output_shape_from_raw_input(x)
         a = -2.4 / self.fan_in() ** 0.5
         b = 2.4 / self.fan_in() ** 0.5
-        sample = np.random.random_sample((self.kernel_width, self.kernel_height, self.output_channels))
+        sample = np.random.random_sample((self.kernel_width, self.kernel_height, self.input_channels, self.output_channels))
         self.weights = a + sample * (b-a)
         self.bias = np.zeros(out_shape)
         logger.debug(f"weights_shape={self.weights.shape}, bias_shape={self.bias.shape}")
@@ -64,8 +64,7 @@ class Conv(Module):
     def _compute_output(self, x):
         out = np.zeros(self.output_shape_from_padded_input(x))
         for channel_out in range(out.shape[2]):
-            kernel = self.weights[:, :, channel_out]
-            kernel = kernel[:, :, np.newaxis]
+            kernel = self.weights[:, :, :, channel_out]
             # slide the kernel over the input
             for i in range(0, x.shape[0] - self.kernel_height + 1, self.stride):
                 for j in range(0, x.shape[1] - self.kernel_width + 1, self.stride):
@@ -87,14 +86,13 @@ class Conv(Module):
         self.grad_weights = np.zeros_like(self.weights)
         self.grad_bias = np.zeros_like(self.bias)
         for channel_out in range(self.output_channels):
-            kernel = self.weights[:, :, channel_out]
-            kernel = kernel[:, :, np.newaxis]
+            kernel = self.weights[:, :, :, channel_out]
             for i in range(0, self.x.shape[0] - self.kernel_height + 1, self.stride):
                 for j in range(0, self.x.shape[1] - self.kernel_width + 1, self.stride):
                     g_out = gradient[i//self.stride, j//self.stride, channel_out]
                     grad_in_tmp = g_out * kernel
                     grad_in[i:i+self.kernel_height, j:j+self.kernel_width, self.input_indices] += grad_in_tmp
-                    self.grad_weights[:, :, channel_out] += g_out * self.x[i:i+self.kernel_height, j:j+self.kernel_width, self.input_indices].sum(axis=-1)
+                    self.grad_weights[:, :, :, channel_out] += g_out * self.x[i:i+self.kernel_height, j:j+self.kernel_width, self.input_indices]
         self.grad_bias = gradient
         return self.without_padding(grad_in)
                         
