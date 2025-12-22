@@ -66,7 +66,8 @@ class Conv(Module):
         logger.debug(f"cols_shape={cols.shape}")
         weights = self.weights.reshape(-1, self.output_channels)
         out = weights.T @ cols # feature maps as (out_ch x num_patches)
-        out = out.reshape(self.output_shape_from_padded_input(x))
+        out_h, out_w, _ = self.output_shape_from_padded_input(x)
+        out = out.reshape(self.output_channels, out_h, out_w).transpose(1, 2, 0)  # (out_h x out_w x out_ch)
         out += self.bias
         return out
         
