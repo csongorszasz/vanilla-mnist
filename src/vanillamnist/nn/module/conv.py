@@ -62,10 +62,10 @@ class Conv(Module):
         return x
 
     def _compute_output(self, x):
-        cols = self._im2col(x)
-        logger.debug(f"cols_shape={cols.shape}")
+        self.cols = self._im2col(x)
+        logger.debug(f"cols_shape={self.cols.shape}")
         weights = self.weights.reshape(-1, self.output_channels)
-        out = weights.T @ cols # feature maps as (out_ch x num_patches)
+        out = weights.T @ self.cols # feature maps as (out_ch x num_patches)
         out_h, out_w, _ = self.output_shape_from_padded_input(x)
         out = out.reshape(self.output_channels, out_h, out_w).transpose(1, 2, 0)  # (out_h x out_w x out_ch)
         out += self.bias
@@ -93,13 +93,14 @@ class Conv(Module):
                 col_idx += 1
         return cols
     
-    def _col2im(self, cols, im_h, im_w):
+    def _col2im(self, cols, im_h, im_w, accumulate=False):
         """Convert column vectors of patches back to image tensor.
         
         Args:
             cols (np.ndarray): 2D array where each column is a flattened patch of shape (kernel_height * kernel_width * input_channels, num_patches).
             im_h (int): Height of the output image.
             im_w (int): Width of the output image.
+            accumulate (bool): If True, accumulate overlapping regions; otherwise, overwrite.
         
         Returns:
             img (np.ndarray): Reconstructed image tensor.
@@ -107,15 +108,26 @@ class Conv(Module):
         num_patches = cols.shape[1]
         out_h = int(num_patches ** 0.5)
         out_w = int(num_patches ** 0.5)
-        im = np.full((im_h, im_w, self.input_channels), np.inf)
-        logger.debug(f"num_patches={num_patches}, out_h={out_h}, out_w={out_w}, im_h={im_h}, im_w={im_w}")
-        col_idx = 0
-        for i in range(out_h):
-            for j in range(out_w):
-                patch = cols[:, col_idx].reshape(self.kernel_height, self.kernel_width, self.input_channels)
-                im[i*self.stride:i*self.stride+self.kernel_height, j*self.stride:j*self.stride+self.kernel_width, :] = patch
-                col_idx += 1
+        if accumulate:
+            im = np.zeros((im_h, im_w, self.input_channels))
+            logger.debug(f"num_patches={num_patches}, out_h={out_h}, out_w={out_w}, im_h={im_h}, im_w={im_w}")
+            col_idx = 0
+            for i in range(out_h):
+                for j in range(out_w):
+                    patch = cols[:, col_idx].reshape(self.kernel_height, self.kernel_width, self.input_channels)
+                    im[i*self.stride:i*self.stride+self.kernel_height, j*self.stride:j*self.stride+self.kernel_width, :] += patch
+                    col_idx += 1
+        else:
+            im = np.full((im_h, im_w, self.input_channels), np.inf)
+            logger.debug(f"num_patches={num_patches}, out_h={out_h}, out_w={out_w}, im_h={im_h}, im_w={im_w}")
+            col_idx = 0
+            for i in range(out_h):
+                for j in range(out_w):
+                    patch = cols[:, col_idx].reshape(self.kernel_height, self.kernel_width, self.input_channels)
+                    im[i*self.stride:i*self.stride+self.kernel_height, j*self.stride:j*self.stride+self.kernel_width, :] = patch
+                    col_idx += 1
         return im
+    
 
     def _forward_inference(self, x, y=None):      
         x = self._do_padding(x)
@@ -126,20 +138,17 @@ class Conv(Module):
         return self._compute_output(self.x)
 
     def _backward(self, gradient):
-        grad_in = np.zeros(self.x.shape) # gradient of loss w.r.t the input
-        self.grad_weights = np.zeros_like(self.weights)
-        self.grad_bias = np.zeros_like(self.bias)
-        for channel_out in range(self.output_channels):
-            kernel = self.weights[:, :, :, channel_out]
-            for i in range(0, self.x.shape[0] - self.kernel_height + 1, self.stride):
-                for j in range(0, self.x.shape[1] - self.kernel_width + 1, self.stride):
-                    g_out = gradient[i//self.stride, j//self.stride, channel_out]
-                    grad_in_tmp = g_out * kernel
-                    grad_in[i:i+self.kernel_height, j:j+self.kernel_width, self.input_indices] += grad_in_tmp
-                    self.grad_weights[:, :, :, channel_out] += g_out * self.x[i:i+self.kernel_height, j:j+self.kernel_width, self.input_indices]
+        grad_in = self.weights.reshape(-1, self.output_channels) @ gradient.reshape(-1, self.output_channels).T # (k_h * k_w * in_ch, num_patches)
+        grad_in = self._col2im(grad_in, self.x.shape[0], self.x.shape[1], accumulate=True)
+        tmp = np.zeros_like(self.x)
+        tmp[:, :, self.input_indices] = grad_in
+        grad_in = tmp
+        assert grad_in.shape == self.x.shape, f"grad_in:{grad_in.shape}, self.x:{self.x.shape}"
+        self.grad_weights = gradient.reshape(-1, self.output_channels).T @ self.cols.T # (out_ch, k_h * k_w * in_ch)
+        self.grad_weights = self.grad_weights.T.reshape(self.weights.shape)
         self.grad_bias = gradient
         return self.without_padding(grad_in)
-                        
+
     def update(self, optimizer_):
         self.weights = optimizer_.update(self.weights, self.grad_weights)
         self.bias = optimizer_.update(self.bias, self.grad_bias)
