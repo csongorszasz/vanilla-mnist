@@ -62,16 +62,59 @@ class Conv(Module):
         return x
 
     def _compute_output(self, x):
-        out = np.zeros(self.output_shape_from_padded_input(x))
-        for channel_out in range(out.shape[2]):
-            kernel = self.weights[:, :, :, channel_out]
-            # slide the kernel over the input
-            for i in range(0, x.shape[0] - self.kernel_height + 1, self.stride):
-                for j in range(0, x.shape[1] - self.kernel_width + 1, self.stride):
-                    # accumulation: 2D cross-correlation between input patch and kernel
-                    out[i//self.stride, j//self.stride, channel_out] += (x[i:i+self.kernel_height, j:j+self.kernel_width, self.input_indices] * kernel).sum()
+        cols = self._im2col(x)
+        logger.debug(f"cols_shape={cols.shape}")
+        weights = self.weights.reshape(-1, self.output_channels)
+        out = weights.T @ cols # feature maps as (out_ch x num_patches)
+        out = out.reshape(self.output_shape_from_padded_input(x))
         out += self.bias
         return out
+        
+    def _im2col(self, x):
+        """Convert image tensor to column vectors of patches.
+        
+        Args:
+            x (np.ndarray): Input image tensor.
+
+        Returns:
+            cols (np.ndarray): 2D array where each column is a flattened patch of shape (kernel_height * kernel_width * input_channels, num_patches).
+        """
+        x_h, x_w, _ = x.shape
+        out_h, out_w, _ = self.output_shape_from_padded_input(x)
+        num_patches = out_h * out_w
+        cols = np.zeros((self.kernel_height * self.kernel_width * self.input_channels, num_patches))
+        logger.debug(f"x_h={x_h}, x_w={x_w}, out_h={out_h}, out_w={out_w}, num_patches={num_patches}")
+        col_idx = 0
+        for i in range(0, x_h - self.kernel_height + 1, self.stride):
+            for j in range(0, x_w - self.kernel_width + 1, self.stride):
+                patch = x[i:i+self.kernel_height, j:j+self.kernel_width, self.input_indices]
+                cols[:, col_idx] = patch.ravel()
+                col_idx += 1
+        return cols
+    
+    def _col2im(self, cols, im_h, im_w):
+        """Convert column vectors of patches back to image tensor.
+        
+        Args:
+            cols (np.ndarray): 2D array where each column is a flattened patch of shape (kernel_height * kernel_width * input_channels, num_patches).
+            im_h (int): Height of the output image.
+            im_w (int): Width of the output image.
+        
+        Returns:
+            img (np.ndarray): Reconstructed image tensor.
+        """
+        num_patches = cols.shape[1]
+        out_h = int(num_patches ** 0.5)
+        out_w = int(num_patches ** 0.5)
+        im = np.full((im_h, im_w, self.input_channels), np.inf)
+        logger.debug(f"num_patches={num_patches}, out_h={out_h}, out_w={out_w}, im_h={im_h}, im_w={im_w}")
+        col_idx = 0
+        for i in range(out_h):
+            for j in range(out_w):
+                patch = cols[:, col_idx].reshape(self.kernel_height, self.kernel_width, self.input_channels)
+                im[i*self.stride:i*self.stride+self.kernel_height, j*self.stride:j*self.stride+self.kernel_width, :] = patch
+                col_idx += 1
+        return im
 
     def _forward_inference(self, x, y=None):      
         x = self._do_padding(x)
@@ -106,16 +149,16 @@ class Conv(Module):
     def output_shape_from_raw_input(self, x):
         input_shape = x if isinstance(x, tuple) else x.shape
         return (
-            (input_shape[1] - self.kernel_width + 1 + 2*self.padding) // self.stride,
-            (input_shape[0] - self.kernel_width + 1 + 2*self.padding) // self.stride, 
+            int((input_shape[0] + 2*self.padding - self.kernel_height) / self.stride + 1),
+            int((input_shape[1] + 2*self.padding - self.kernel_width) / self.stride + 1),
             self.output_channels
         )
     
     def output_shape_from_padded_input(self, x):
         input_shape = x if isinstance(x, tuple) else x.shape
         return (
-            (input_shape[1] - self.kernel_width + 1) // self.stride,
-            (input_shape[0] - self.kernel_width + 1) // self.stride, 
+            int((input_shape[0] - self.kernel_height) / self.stride + 1),
+            int((input_shape[1] - self.kernel_width) / self.stride + 1),
             self.output_channels
         )
     
