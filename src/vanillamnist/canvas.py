@@ -9,14 +9,18 @@ import numpy as np
 class Canvas:
     def __init__(self, root, width=600, height=600, brush_size=30, model_path=None, debug=False):
         self.root = root
-        self.width = width
-        self.height = height
-        self.brush_size = brush_size
-        
+        self.display_width = width
+        self.display_height = height
+        self.pixel_size = width // 28  # Scale factor for 28x28 grid
+        self.brush_radius = 1  # Number of pixels from center (1 = 3x3 brush, 2 = 5x5, etc.)
+
         # Track last position for interpolation
         self.last_x = None
         self.last_y = None
         
+        # Track cursor preview rectangles
+        self.preview_rects = []
+
         # Create prediction bar at the top
         self.prediction_frame = tk.Frame(root, bg='black', height=60)
         self.prediction_frame.pack(fill=tk.X, padx=0, pady=0)
@@ -43,8 +47,8 @@ class Canvas:
         self.canvas = tk.Canvas(root, width=width, height=height, bg='black', highlightthickness=0)
         self.canvas.pack()
         
-        # Create PIL Image for drawing
-        self.image = Image.new('L', (width, height), 'black')
+        # Create 28x28 PIL Image for drawing
+        self.image = Image.new('L', (28, 28), 'black')
         self.draw = ImageDraw.Draw(self.image)
         
         # Add instruction text in the middle
@@ -60,6 +64,8 @@ class Canvas:
         self.canvas.bind('<ButtonPress-1>', self.start_paint)
         self.canvas.bind('<B1-Motion>', self.paint)
         self.canvas.bind('<ButtonRelease-1>', self.on_release)
+        self.canvas.bind('<Motion>', self.show_cursor_preview)
+        self.canvas.bind('<Leave>', self.hide_cursor_preview)
         
         # Add buttons
         button_frame = tk.Frame(root)
@@ -69,42 +75,113 @@ class Canvas:
         self.net = LeNet1.from_pickle(model_path=model_path or BEST_MODEL_PATH)
         self.debug = debug
 
+    def canvas_to_grid(self, x, y):
+        """Convert canvas coordinates to 28x28 grid coordinates."""
+        grid_x = x // self.pixel_size
+        grid_y = y // self.pixel_size
+        return max(0, min(27, grid_x)), max(0, min(27, grid_y))
+
+    def show_cursor_preview(self, event):
+        """Show gray preview of brush under cursor."""
+        # Clear old preview
+        for rect in self.preview_rects:
+            self.canvas.delete(rect)
+        self.preview_rects.clear()
+        
+        grid_x, grid_y = self.canvas_to_grid(event.x, event.y)
+        
+        # Draw preview squares
+        for dx in range(-self.brush_radius, self.brush_radius + 1):
+            for dy in range(-self.brush_radius, self.brush_radius + 1):
+                px = grid_x + dx
+                py = grid_y + dy
+                # Check bounds
+                if 0 <= px < 28 and 0 <= py < 28:
+                    x0 = px * self.pixel_size
+                    y0 = py * self.pixel_size
+                    x1 = x0 + self.pixel_size
+                    y1 = y0 + self.pixel_size
+                    rect = self.canvas.create_rectangle(
+                        x0, y0, x1, y1, 
+                        fill='#808080', 
+                        outline='',
+                        stipple='gray50',
+                        tags='preview'
+                    )
+                    self.preview_rects.append(rect)
+
+    def hide_cursor_preview(self, event):
+        """Hide cursor preview when mouse leaves canvas."""
+        for rect in self.preview_rects:
+            self.canvas.delete(rect)
+        self.preview_rects.clear()
+
     def start_paint(self, event):
         # Remove instruction text on first draw
         if self.instruction_text:
             self.canvas.delete(self.instruction_text)
             self.instruction_text = None
 
-        self.last_x = event.x
-        self.last_y = event.y
+        # Hide preview when drawing
+        self.hide_cursor_preview(event)
+
+        grid_x, grid_y = self.canvas_to_grid(event.x, event.y)
+        self.last_x = grid_x
+        self.last_y = grid_y
         
-        # Draw dot at click position
-        x, y = event.x, event.y
-        r = self.brush_size // 2
-        self.canvas.create_oval(x-r, y-r, x+r, y+r, fill='white', outline='white')
-        self.draw.ellipse([x-r, y-r, x+r, y+r], fill='white')
+        self.draw_pixel(grid_x, grid_y)
+        self.on_canvas_update()
+
+    def draw_pixel(self, grid_x, grid_y):
+        """Draw a pixel on both the PIL image and canvas."""
+        for dx in range(-self.brush_radius, self.brush_radius + 1):
+            for dy in range(-self.brush_radius, self.brush_radius + 1):
+                px = grid_x + dx
+                py = grid_y + dy
+                # Check bounds
+                if 0 <= px < 28 and 0 <= py < 28:
+                    self.draw.point((px, py), fill='white')
+                    
+                    # Draw scaled pixel on canvas
+                    x0 = px * self.pixel_size
+                    y0 = py * self.pixel_size
+                    x1 = x0 + self.pixel_size
+                    y1 = y0 + self.pixel_size
+                    self.canvas.create_rectangle(x0, y0, x1, y1, fill='white', outline='white')
+
+    def start_paint(self, event):
+        # Remove instruction text on first draw
+        if self.instruction_text:
+            self.canvas.delete(self.instruction_text)
+            self.instruction_text = None
+
+        grid_x, grid_y = self.canvas_to_grid(event.x, event.y)
+        self.last_x = grid_x
+        self.last_y = grid_y
         
+        self.draw_pixel(grid_x, grid_y)
         self.on_canvas_update()
 
     def paint(self, event):
-        x, y = event.x, event.y
-        r = self.brush_size // 2
+        grid_x, grid_y = self.canvas_to_grid(event.x, event.y)
         
         if self.last_x is not None and self.last_y is not None:
-            # Draw line on canvas (interpolates automatically)
-            self.canvas.create_line(self.last_x, self.last_y, x, y, 
-                                    width=self.brush_size, fill='white', 
-                                    capstyle=tk.ROUND, smooth=True)
-            # Draw line on PIL image
-            self.draw.line([self.last_x, self.last_y, x, y], 
-                            fill='white', width=self.brush_size)
+            # Interpolate between last and current position
+            dx = abs(grid_x - self.last_x)
+            dy = abs(grid_y - self.last_y)
+            steps = max(dx, dy)
+            
+            if steps > 0:
+                for i in range(steps + 1):
+                    t = i / steps
+                    interp_x = int(self.last_x + t * (grid_x - self.last_x))
+                    interp_y = int(self.last_y + t * (grid_y - self.last_y))
+                    self.draw_pixel(interp_x, interp_y)
         
-        # Draw circle at current position for smooth joins
-        self.canvas.create_oval(x-r, y-r, x+r, y+r, fill='white', outline='white')
-        self.draw.ellipse([x-r, y-r, x+r, y+r], fill='white')
+        self.draw_pixel(grid_x, grid_y)
         
-        self.last_x = x
-        self.last_y = y
+        self.last_x = grid_x
+        self.last_y = grid_y
         
         self.on_canvas_update()
         
@@ -118,9 +195,7 @@ class Canvas:
             self.image.show()
 
     def on_canvas_update(self):
-        # Downsample while preserving bright pixel intensity
-        downsampled = self.downsample_preserve_brightness(self.image, target_size=(28, 28))
-        self.img_array = LeNet1.preprocess(downsampled)
+        self.img_array = LeNet1.preprocess(self.image)
         out = self.net.inference(self.img_array)
 
         self.update_prediction_bar(out)
@@ -129,25 +204,6 @@ class Canvas:
         click.echo("\n".join(f"{i} : {float(activation):.6f}" for i, activation in enumerate(out)))
         predicted_class = np.argmax(out)
         click.echo(f"--\nPredicted class: {predicted_class}")
-        
-    def downsample_preserve_brightness(self, image, target_size=(28, 28)):
-        """Downsample using max pooling to preserve bright pixels."""     
-        # Convert to numpy array
-        img_array = np.array(image, dtype=np.float32) / 255.0
-        
-        # Calculate pooling window size
-        h_factor = image.height // target_size[1]
-        w_factor = image.width // target_size[0]
-        
-        # Max pooling
-        result = np.zeros(target_size[::-1], dtype=np.float32)  # (height, width)
-        for i in range(target_size[1]):
-            for j in range(target_size[0]):
-                window = img_array[i*h_factor:(i+1)*h_factor, j*w_factor:(j+1)*w_factor]
-                result[i, j] = np.max(window) if window.size > 0 else 0
-        
-        # Convert back to PIL Image
-        return Image.fromarray((result * 255).astype(np.uint8), mode='L')
 
     def update_prediction_bar(self, out):
         """Update the brightness of digit labels based on output activations."""
@@ -159,6 +215,6 @@ class Canvas:
 
     def clear(self):
         self.canvas.delete('all')
-        self.image = Image.new('L', (self.width, self.height), 'black')
+        self.image = Image.new('L', (28, 28), 'black')
         self.draw = ImageDraw.Draw(self.image)
         self.update_prediction_bar(-np.ones(10))
