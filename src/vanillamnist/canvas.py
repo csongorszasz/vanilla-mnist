@@ -1,4 +1,4 @@
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageTk
 from io import BytesIO
 import tkinter as tk
 from vanillamnist.nn.lenet1 import LeNet1
@@ -7,12 +7,12 @@ from vanillamnist import BEST_MODEL_PATH, NetworkStateManager, State
 import numpy as np
 
 class Canvas:
-    def __init__(self, root, width=600, height=600, brush_size=30, model_path=None, debug=False):
+    def __init__(self, root, width=600, height=600, brush_radius=1, model_path=None, debug=False):
         self.root = root
         self.display_width = width
         self.display_height = height
         self.pixel_size = width // 28  # Scale factor for 28x28 grid
-        self.brush_radius = 1  # Number of pixels from center (1 = 3x3 brush, 2 = 5x5, etc.)
+        self.brush_radius = brush_radius  # Number of pixels from center (1 = 3x3 brush, 2 = 5x5, etc.)
 
         # Track last position for interpolation
         self.last_x = None
@@ -43,9 +43,22 @@ class Canvas:
             label.pack(side=tk.LEFT, expand=True, fill=tk.BOTH, padx=0)
             self.digit_labels.append(label)
 
+        # Create frame for canvas and preview
+        canvas_frame = tk.Frame(root, bg='black')
+        canvas_frame.pack()
+
         # Create canvas
-        self.canvas = tk.Canvas(root, width=width, height=height, bg='black', highlightthickness=0)
-        self.canvas.pack()
+        self.canvas = tk.Canvas(canvas_frame, width=width, height=height, bg='black', highlightthickness=0)
+        self.canvas.pack(side=tk.LEFT)
+
+        # Create preview canvas
+        preview_size = 140
+        preview_frame = tk.Frame(canvas_frame, bg='black')
+        preview_frame.pack(side=tk.LEFT, padx=10)
+        
+        tk.Label(preview_frame, text='Preprocessed', font=('Arial', 10), bg='black', fg='white').pack()
+        self.preview_canvas = tk.Canvas(preview_frame, width=preview_size, height=preview_size, bg='black', highlightthickness=1, highlightbackground='#404040')
+        self.preview_canvas.pack()
         
         # Create 28x28 PIL Image for drawing
         self.image = Image.new('L', (28, 28), 'black')
@@ -199,11 +212,28 @@ class Canvas:
         out = self.net.inference(self.img_array)
 
         self.update_prediction_bar(out)
+        self.update_preview()
 
         click.echo("Network output activations:\n--")
         click.echo("\n".join(f"{i} : {float(activation):.6f}" for i, activation in enumerate(out)))
         predicted_class = np.argmax(out)
         click.echo(f"--\nPredicted class: {predicted_class}")
+
+    def update_preview(self):
+        """Update the preview canvas with the preprocessed image."""
+        # Convert preprocessed array back to displayable image
+        # img_array is in range [-1, 1], convert to [0, 255]
+        preview_data = ((self.img_array.squeeze() + 1) * 127.5).astype(np.uint8)
+        preview_img = Image.fromarray(preview_data, mode='L')
+        
+        # Scale up to preview canvas size
+        preview_size = 140
+        preview_img = preview_img.resize((preview_size, preview_size), Image.NEAREST)
+        
+        # Convert to PhotoImage and display
+        self.preview_photo = ImageTk.PhotoImage(preview_img)
+        self.preview_canvas.delete('all')
+        self.preview_canvas.create_image(0, 0, anchor=tk.NW, image=self.preview_photo)
 
     def update_prediction_bar(self, out):
         """Update the brightness of digit labels based on output activations."""
