@@ -7,7 +7,7 @@ from vanillamnist import BEST_MODEL_PATH, NetworkStateManager, State
 import numpy as np
 
 class Canvas:
-    def __init__(self, root, width=600, height=600, brush_radius=1, model_path=None, debug=False):
+    def __init__(self, root, width=588, height=588, brush_radius=1, model_path=None, debug=False):
         self.root = root
         self.display_width = width
         self.display_height = height
@@ -21,8 +21,16 @@ class Canvas:
         # Track cursor preview rectangles
         self.preview_rects = []
 
-        # Create prediction bar at the top
-        self.prediction_frame = tk.Frame(root, bg='black', height=60)
+        # Create frame for canvas and preview
+        canvas_frame = tk.Frame(root, bg='black')
+        canvas_frame.pack()
+
+        # Create left side frame for prediction bar and canvas
+        left_frame = tk.Frame(canvas_frame, bg='black')
+        left_frame.pack(side=tk.LEFT)
+
+        # Create prediction bar at the top (same width as canvas)
+        self.prediction_frame = tk.Frame(left_frame, bg='black', height=60, width=width)
         self.prediction_frame.pack(fill=tk.X, padx=0, pady=0)
         self.prediction_frame.pack_propagate(False)
 
@@ -43,18 +51,14 @@ class Canvas:
             label.pack(side=tk.LEFT, expand=True, fill=tk.BOTH, padx=0)
             self.digit_labels.append(label)
 
-        # Create frame for canvas and preview
-        canvas_frame = tk.Frame(root, bg='black')
-        canvas_frame.pack()
-
         # Create canvas
-        self.canvas = tk.Canvas(canvas_frame, width=width, height=height, bg='black', highlightthickness=0)
-        self.canvas.pack(side=tk.LEFT)
+        self.canvas = tk.Canvas(left_frame, width=width, height=height, bg='black', highlightthickness=1, highlightbackground='#404040')
+        self.canvas.pack()
 
-        # Create preview canvas
+        # Create preview canvas on the right
         preview_size = 140
         preview_frame = tk.Frame(canvas_frame, bg='black')
-        preview_frame.pack(side=tk.LEFT, padx=10)
+        preview_frame.pack(side=tk.LEFT, padx=20)
         
         tk.Label(preview_frame, text='Preprocessed', font=('Arial', 10), bg='black', fg='white').pack()
         self.preview_canvas = tk.Canvas(preview_frame, width=preview_size, height=preview_size, bg='black', highlightthickness=1, highlightbackground='#404040')
@@ -80,10 +84,24 @@ class Canvas:
         self.canvas.bind('<Motion>', self.show_cursor_preview)
         self.canvas.bind('<Leave>', self.hide_cursor_preview)
         
-        # Add buttons
-        button_frame = tk.Frame(root)
+        # Add button
+        button_frame = tk.Frame(left_frame)
         button_frame.pack(fill=tk.X)
-        tk.Button(button_frame, text='Clear', command=self.clear, bg='#1a1a1a', fg='white', borderwidth=0, highlightthickness=0).pack(side=tk.LEFT, fill=tk.X, expand=True)
+        clear_button = tk.Button(
+            button_frame, 
+            text='Clear', 
+            command=self.clear, 
+            bg='#0f0f0f', 
+            fg='white', 
+            borderwidth=0, 
+            highlightthickness=0,
+            activebackground='#333333',
+            activeforeground='white'
+        )
+        clear_button.pack(side=tk.LEFT, fill=tk.X, expand=True)
+        # Bind hover events
+        clear_button.bind('<Enter>', lambda e: clear_button.config(bg='#1a1a1a'))
+        clear_button.bind('<Leave>', lambda e: clear_button.config(bg='#0f0f0f'))
 
         self.net = LeNet1.from_pickle(model_path=model_path or BEST_MODEL_PATH)
         self.debug = debug
@@ -248,3 +266,4 @@ class Canvas:
         self.image = Image.new('L', (28, 28), 'black')
         self.draw = ImageDraw.Draw(self.image)
         self.update_prediction_bar(-np.ones(10))
+        self.preview_canvas.delete('all')
