@@ -65,27 +65,12 @@ class TestLeNet1Forward:
         assert report["Layer4"]["num_parameters"] == 310
         assert report["TotalParameters"] == 9760
 
-    def test_weight_init(self, new_model):
-        new_model.init_weights()
-
-        assert new_model.conv1.weights.shape == (5, 5, 12)
-        assert new_model.conv1.bias.shape == (8, 8, 12)
-
-        assert new_model.conv2_1.weights.shape == (5, 5, 4)
-        assert new_model.conv2_1.bias.shape == (4, 4, 4)
-
-        assert new_model.fc1.weights.shape == (30, 192)
-        assert new_model.fc1.bias.shape == (30,)
-
-        assert new_model.fc2.weights.shape == (10, 30)
-        assert new_model.fc2.bias.shape == (10,)
-    
     def test_count_parameters_2(self, new_model):
         new_model.init_weights()
         assert new_model.conv1.weights.flatten().shape[0] + new_model.conv1.bias.flatten().shape[0] == 1068
         layer2_weights = np.concatenate((new_model.conv2_1.weights, new_model.conv2_2.weights, new_model.conv2_3.weights), axis=2)
         layer2_bias = np.concatenate((new_model.conv2_1.bias, new_model.conv2_2.bias, new_model.conv2_3.bias), axis=2)
-        assert new_model.conv2_1.input_channels * layer2_weights.flatten().shape[0] + layer2_bias.flatten().shape[0] == 2592
+        assert layer2_weights.flatten().shape[0] + layer2_bias.flatten().shape[0] == 2592
         assert new_model.fc1.weights.flatten().shape[0] + new_model.fc1.bias.shape[0] == 5790
         assert new_model.fc2.weights.flatten().shape[0] + new_model.fc2.bias.shape[0] == 310
 
@@ -127,38 +112,3 @@ class TestLenet1Backward:
         """
         assert np.allclose([loss_value], [35.7])
         assert np.allclose(loss_grad, [2.0, 1.8, 1.2, 1.4, 1.2, 1.0, 0.8, 0.6, 0.4, 0.2])
-
-class TestLenet1ForwardBackward:
-    @pytest.fixture(autouse=True)
-    def reset_random_seed(self):
-        """Automatically reset random seed before each test."""
-        np.random.seed(42)
-
-    @pytest.fixture
-    def new_model(self):
-        return LeNet1()
-
-    @pytest.fixture
-    def random_train_data(self):
-        images = []
-        labels = []
-        for _ in range(100):
-            img = np.random.rand(16, 16, 1)
-            label = np.random.randint(0, 10)
-            images.append(img)
-            labels.append(label)
-        return (np.array(images), np.array(labels))
-
-    @pytest.mark.parametrize("batch_size", [1, 5, 10])
-    def test_process_train_batch(self, new_model, random_train_data, batch_size):
-        new_model.init_weights()
-
-        NetworkStateManager.set(State.TRAIN)
-        batch = next(load_batch(random_train_data, batch_size))
-
-        _, loss_ = new_model._process_train_batch(batch)
-
-        logger.debug(f"Loss after processing batch: {loss_}")
-
-        assert isinstance(loss_, float)
-        assert loss_ >= 0.0

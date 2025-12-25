@@ -164,7 +164,7 @@ class TestConv:
         input_data = tensor_3x3_frame_2_channel
         
         conv = Conv(kernel_width=2, kernel_height=2, input_channels=2, output_channels=1, padding=0, stride=1)
-        conv.weights = tensor_2x2_frame_1_channel
+        conv.weights = np.stack([tensor_2x2_frame_1_channel] * 2, axis=-1).reshape(2,2,2,1)
         conv.bias = np.array([0])
 
         output = conv._compute_output(input_data)
@@ -176,11 +176,11 @@ class TestConv:
         assert output.shape == expected_output.shape
         assert np.allclose(output, expected_output)
 
-    def test_compute_output_multi_input_multi_output_channel(self, tensor_3x3_frame_2_channel, tensor_2x2_frame_2_channel):
+    def test_compute_output_multi_input_multi_output_channel(self, tensor_3x3_frame_2_channel, tensor_2x2_frame_1_channel):
         input_data = tensor_3x3_frame_2_channel
         
         conv = Conv(kernel_width=2, kernel_height=2, input_channels=2, output_channels=2, padding=0, stride=1)
-        conv.weights = tensor_2x2_frame_2_channel
+        conv.weights = np.stack([tensor_2x2_frame_1_channel] * 4, axis=-1).reshape(2,2,2,2)
         conv.bias = np.array([0, 0])
 
         output = conv._compute_output(input_data)
@@ -197,7 +197,8 @@ class TestConv:
         input_data = tensor_3x3_frame_2_channel
         
         conv = Conv(kernel_width=2, kernel_height=2, input_channels=2, output_channels=2, padding=0, stride=1)
-        conv.weights = tensor_2x2_frame_2_channel # 2x2x2 (2 output channels)
+        # Weights should be shape (2*2*2, 2) = (8, 2)
+        conv.weights = np.random.rand(8, 2)
         conv.bias = np.zeros((2,2,2))
 
         conv.forward(input_data) # perform forward pass to store input
@@ -304,13 +305,13 @@ class TestConvOverlappingBlockSparse:
 
         # layers and parameters
         conv1 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[0,1]) # output feature map of 1x1
-        conv1.weights = np.ones((3,3,1))
+        conv1.weights = np.ones((3*3*2, 1))  # Shape (18, 1) for 3x3 kernel with 2 input channels
         conv1.bias = np.array([0.0])
         conv2 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[2,3]) # output feature map of 1x1
-        conv2.weights = np.ones((3,3,1))
+        conv2.weights = np.ones((3*3*2, 1))  # Shape (18, 1)
         conv2.bias = np.array([0.0])
         conv3 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[0,3]) # output feature map of 1x1
-        conv3.weights = np.ones((3,3,1))
+        conv3.weights = np.ones((3*3*2, 1))  # Shape (18, 1)
         conv3.bias = np.array([0.0])
 
         # forward pass
@@ -330,13 +331,13 @@ class TestConvOverlappingBlockSparse:
         input_tensor = np.ones((3,3,4))
         # layers and parameters
         conv1 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[0,1]) # output feature map of 1x1
-        conv1.weights = np.ones((3,3,1))
+        conv1.weights = np.ones((3*3*2, 1))  # Shape (18, 1)
         conv1.bias = np.array([0.0])
         conv2 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[2,3]) # output feature map of 1x1
-        conv2.weights = np.ones((3,3,1))
+        conv2.weights = np.ones((3*3*2, 1))  # Shape (18, 1)
         conv2.bias = np.array([0.0])
         conv3 = Conv(3, 3, 2, 1, 0, -1.0, 1, input_indices=[0,3]) # output feature map of 1x1
-        conv3.weights = np.ones((3,3,1))
+        conv3.weights = np.ones((3*3*2, 1))  # Shape (18, 1)
         conv3.bias = np.array([0.0])
         # forward pass
         out1 = conv1.forward(input_tensor)
@@ -365,13 +366,13 @@ class TestConvOverlappingBlockSparse:
 
         # layers and parameters
         conv1 = Conv(3, 3, 2, 1, 1, -1.0, 1, input_indices=[0,1]) # output feature map of 3x3
-        conv1.weights = np.ones((3,3,1))
+        conv1.weights = np.ones((3*3*2, 1))  # Shape (18, 1)
         conv1.bias = np.array([0.0])
         conv2 = Conv(3, 3, 2, 1, 1, -1.0, 1, input_indices=[2,3]) # output feature map of 3x3
-        conv2.weights = np.ones((3,3,1))
+        conv2.weights = np.ones((3*3*2, 1))  # Shape (18, 1)
         conv2.bias = np.array([0.0])
         conv3 = Conv(3, 3, 2, 1, 1, -1.0, 1, input_indices=[0,3]) # output feature map of 3x3
-        conv3.weights = np.ones((3,3,1))
+        conv3.weights = np.ones((3*3*2, 1))  # Shape (18, 1)
         conv3.bias = np.array([0.0])
 
         # forward pass
