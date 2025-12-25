@@ -1,16 +1,28 @@
 # vanilla-mnist
 
-### About
+## About
 
 Digit recognition from scratch. Pure implementation of the historical LeNet-1. No machine learning frameworks used.
 
-### Demo
+## Demo
 
-!
+_The top bar displays a mapping of the model's output prediction values to a grayscale tone, ranging from black to white._
 
-### Training graph
+> Enumeration of digits 0 to 9
 
-![training-session-](models/20251222_190250/training_monitoring_metrics.png)
+![digits0to9](demo/1-digits0to9.gif)
+
+> Dotted patterns
+
+![dotted](demo/2-dotted.gif)
+
+> Transitioning between digits
+
+![transitions](demo/3-transitions.gif)
+
+## Training graph
+
+![training-monitoring](models/20251222_190250/training_monitoring_metrics.png)
 
 _Path to training logs:_
 
@@ -26,7 +38,7 @@ models/20251222_190250/lenet1_20251222_190250_epochs54_trainAccuracy0.991917_tra
 
 The best model obtained was trained for 54 epochs with an SGD optimizer, learning rate of 0.003, and batch size of 1, with shuffling of the training set in each epoch.
 
-### Error rates
+## Error rates
 
 According to LeCun et al. (1998), they achieved 1.7% test error with the LeNet-1 trained on MNIST.
 
@@ -34,7 +46,7 @@ Despite my attempts, I only managed to reach 2.0% test error, which is just 0.3%
 
 To fill the gaps in the original paper's specification, I followed suggestions from Andrej Karpathy's blog post on reproducing LeNet-1: https://karpathy.github.io/2022/03/14/lecun1989/.
 
-### Training times
+## Training times
 
 _Hardware: Intel(R) Core(TM) i5-12450H CPU_
 
@@ -45,7 +57,31 @@ _Hardware: Intel(R) Core(TM) i5-12450H CPU_
 
 > Speedup: **x14.76**
 
-### Bibliography
+## Try it yourself
+
+> Python version used: `3.14.0`
+
+Setup virtual environment:
+
+```
+python -m venv .venv
+source .venv/bin/activate
+pip install -e .
+```
+
+Launch drawing app:
+
+```
+main draw
+```
+
+Explore other options:
+
+```
+main --help
+```
+
+## Bibliography
 
 1. Y. LeCun et al., "Backpropagation Applied to Handwritten Zip Code Recognition," in Neural Computation, vol. 1, no. 4, pp. 541-551, Dec. 1989, doi: 10.1162/neco.1989.1.4.541. [http://yann.lecun.com/exdb/publis/pdf/lecun-89e.pdf]
 
