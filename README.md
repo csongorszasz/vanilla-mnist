@@ -81,6 +81,11 @@ Explore other options:
 main --help
 ```
 
+## AI disclosure
+
+AI was used only for visualisation: the real-time training-monitoring plots and the drawing app's interface.
+The LeNet-1 implementation itself (layers, forward and backward passes, loss, optimiser, training loop and preprocessing) was written by hand, without ML frameworks.
+
 ## Bibliography
 
 1. Y. LeCun et al., "Backpropagation Applied to Handwritten Zip Code Recognition," in Neural Computation, vol. 1, no. 4, pp. 541-551, Dec. 1989, doi: 10.1162/neco.1989.1.4.541. [http://yann.lecun.com/exdb/publis/pdf/lecun-89e.pdf]
