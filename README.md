@@ -4,21 +4,33 @@ LeNet-1 (LeCun et al., 1989) [1] convolutional neural network in NumPy. Forward 
 
 <img src="docs/img/demo-digits.gif" width="735" alt="drawing app with layer activations">
 
-Left: drawing app. Right: the drawing replayed through the network. The 16×16 input feeds into hidden layer H1 (12 feature maps, 8×8), then H2 (12 maps, 4×4), then H3 (30 units), then 10 output units. Grey levels show hyperbolic tangent (tanh) values from −1 (black) to +1 (white). The prediction is the largest output (orange).
+**Left:** drawing app.
+
+**Right:** the drawing replayed through the network. The 16×16 input feeds into hidden layer H1 (12 feature maps, 8×8), then H2 (12 maps, 4×4), then H3 (30 units), then 10 output units.
+
+Grey levels show hyperbolic tangent (tanh) values from −1 (black) to +1 (white). The prediction is the largest output (orange).
 
 ## Gradient flow
 
 <img src="docs/img/gradient-flow.png" width="800" alt="forward activations and backward gradients for one test image">
 
-Test image #33, a 4 that the model reads as 0. Top row: activations in the forward pass. Bottom row: gradients of the loss L in the backward pass, from the outputs back to the input. For H1, H2, H3 and out, the gradient is taken with respect to the values before tanh activation.
+Test image #33, a 4 that the model reads as 0.
 
-Bottom panel: $∂L/∂W$ for the 12 first-layer kernels. Stochastic gradient descent (SGD) would change them by $−0.003 × ∂L/∂W_{conv1}$.
+**Top row:** activations in the forward pass.
+
+**Bottom row:** gradients of the loss L in the backward pass, from the outputs back to the input. For H1, H2, H3 and out, the gradient is taken with respect to the values before tanh activation.
+
+**Bottom panel:** $∂L/∂W$ for the 12 first-layer kernels. Stochastic gradient descent (SGD) would change them by $−0.003 × ∂L/∂W_{conv1}$.
 
 ## Convolution: nested loops (naive) vs vectorised (im2col)
 
 <img src="docs/img/conv-compare.png" width="800" alt="im2col matrices and timing bars">
 
-Top: im2col on the same image for the first layer. Every 5×5 patch becomes one column, so the convolution is a single matrix product. Bottom: time per training sample for the original nested-loop layer (`git show e1048c2:src/vanillamnist/nn/module/conv.py`) and the current one. Both produce the same outputs and gradients. Mean over 500 test images, one at a time, with no weight update.
+**Top:** im2col on the same image for the first layer. Every 5×5 patch becomes one column, so the convolution is a single matrix product.
+
+**Bottom:** time per training sample for the original nested-loop layer (`git show e1048c2:src/vanillamnist/nn/module/conv.py`) and the current one.
+
+Both produce the same outputs and gradients. Mean over 500 test images, one at a time, with no weight update.
 
 | conv layer   | forward + backward (figure) | training step, incl. update | over 54 epochs |
 | ------------ | --------------------------- | --------------------------- | --------- |
